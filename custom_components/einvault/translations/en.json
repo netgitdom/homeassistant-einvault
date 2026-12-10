@@ -1,0 +1,463 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to EinVault",
+        "description": "Enter the base URL and a Full API token for your local EinVault instance.",
+        "data": {
+          "url": "EinVault URL",
+          "token": "API token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Replace the EinVault API token",
+        "data": {
+          "token": "New API token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the EinVault API.",
+      "insufficient_scope": "The integration requires a Full API token.",
+      "invalid_auth": "The API token is missing, invalid, or expired.",
+      "invalid_url": "Enter a valid HTTP or HTTPS base URL.",
+      "rate_limited": "EinVault has received too many requests. Try again in a minute."
+    },
+    "abort": {
+      "already_configured": "This EinVault instance is already configured.",
+      "reauth_successful": "The API token was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "EinVault options",
+        "data": {
+          "scan_interval": "Polling interval",
+          "activity_language": "Activity language",
+          "history_sync": "Synchronize EinVault history",
+          "journal_start_date": "Journal import start date",
+          "browser_url": "EinVault URL for the browser"
+        },
+        "data_description": {
+          "activity_language": "Display language for standard activities and subtypes.",
+          "history_sync": "Copy available EinVault records into the local Home Assistant storage and backups.",
+          "journal_start_date": "Optional. Set the earliest journal day to scan. Without this date, only the journal for today is fetched.",
+          "browser_url": "Optional. Address to open from the device page when your browser uses a different address than Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTP or HTTPS address."
+    }
+  },
+  "selector": {
+    "activity_type": {
+      "options": {
+        "walk": "Walk",
+        "meal": "Meal",
+        "bathroom": "Bathroom",
+        "litter": "Litter box",
+        "treat": "Treat",
+        "play": "Play",
+        "grooming": "Grooming",
+        "other": "Other"
+      }
+    },
+    "health_type": {
+      "options": {
+        "vet_visit": "Vet visit",
+        "vaccination": "Vaccination",
+        "medication": "Medication record",
+        "procedure": "Procedure",
+        "other": "Other",
+        "incident": "Incident"
+      }
+    },
+    "severity": {
+      "options": {
+        "mild": "Mild",
+        "moderate": "Moderate",
+        "severe": "Severe"
+      }
+    },
+    "activity_language": {
+      "options": {
+        "auto": "Home Assistant system language",
+        "de": "German",
+        "en": "English"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {"name": "Sync now"},
+      "walk_30_minutes": {"name": "Log 30-minute walk"}
+    },
+    "todo": {
+      "reminders": {"name": "Reminders"}
+    },
+    "sensor": {
+      "profile": {"name": "Profile"},
+      "device_id": {"name": "Device ID"},
+      "last_activity": {
+        "name": "Last activity",
+        "state": {
+          "walk": "Walk",
+          "meal": "Meal",
+          "bathroom": "Bathroom",
+          "litter": "Litter box",
+          "treat": "Treat",
+          "play": "Play",
+          "grooming": "Grooming",
+          "other": "Other"
+        },
+        "state_attributes": {
+          "activity_type": {"name": "Activity type (API)"},
+          "logged_at": {"name": "Recorded at"},
+          "notes": {"name": "Notes"},
+          "duration_minutes": {"name": "Duration (min)"},
+          "subtypes": {
+            "name": "Subtypes",
+            "state": {
+              "pee": "Pee",
+              "poop": "Poop",
+              "scoop": "Scooped",
+              "change": "Litter changed",
+              "leash": "On leash",
+              "offleash": "Off leash",
+              "hike": "Hike",
+              "breakfast": "Breakfast",
+              "lunch": "Lunch",
+              "dinner": "Dinner",
+              "snack": "Snack",
+              "fetch": "Fetch",
+              "tug": "Tug",
+              "puzzle": "Puzzle",
+              "social": "With friends",
+              "chase": "Chase",
+              "bath": "Bath",
+              "brush": "Brushing",
+              "trim": "Trimming",
+              "nails": "Nails",
+              "teeth": "Teeth",
+              "ears": "Ears",
+              "chew": "Chew",
+              "dental": "Dental",
+              "training": "Training"
+            }
+          }
+        }
+      },
+      "last_activity_time": {"name": "Last activity time"},
+      "last_meal": {"name": "Last meal"},
+      "meals_today": {"name": "Meals today"},
+      "last_walk": {"name": "Last walk"},
+      "walks_today": {"name": "Walks today"},
+      "walk_minutes_today": {"name": "Total walk duration today"},
+      "last_walk_duration": {"name": "Last walk duration"},
+      "weight": {"name": "Weight", "state_attributes": {"notes": {"name": "Notes"}}},
+      "weight_date": {"name": "Last weigh-in date"},
+      "last_play": {"name": "Last play"},
+      "last_treat": {"name": "Last treat"},
+      "last_medication": {"name": "Last medication dose", "state_attributes": {"medications": {"name": "Active medications"}, "medication_name": {"name": "Medication"}, "dose": {"name": "Dose"}, "instructions": {"name": "Instructions"}, "recent_doses": {"name": "Recent medication doses"}}},
+      "open_reminders": {"name": "Open reminders", "state_attributes": {"reminders": {"name": "Open reminders"}}},
+      "next_reminder": {"name": "Next reminder"},
+      "last_sync": {
+        "name": "Last successful sync",
+        "state_attributes": {
+          "custom_activities": {"name": "Active custom activities"},
+          "history_status": {"name": "History sync status", "state": {"waiting": "Waiting", "syncing": "Synchronizing", "synced": "Up to date", "error": "Sync failed"}},
+          "history_synced_at": {"name": "Last history sync"},
+          "weight_history": {"name": "Historical weight statistics"}
+        }
+      },
+      "activities_today": {"name": "Activities today", "state_attributes": {"activities": {"name": "Latest activities"}}}
+    }
+  },
+  "services": {
+    "get_history": {
+      "name": "Get EinVault history",
+      "description": "Read the local archive or check the synchronization status. Requires a Home Assistant administrator.",
+      "fields": {
+        "config_entry_id": {"name": "EinVault instance", "description": "The instance whose archive you want to read."},
+        "category": {"name": "Category", "description": "Select Summary for counts and sync status, or choose a record category."},
+        "device_id": {"name": "Companion", "description": "Optionally limit a record category to this companion."},
+        "limit": {"name": "Page size", "description": "Maximum number of records to return."},
+        "offset": {"name": "Offset", "description": "Number of matching records to skip."}
+      }
+    },
+    "log_activity": {
+      "name": "Log activity",
+      "description": "Record a standard or custom activity in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The kind of entry to record."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "duration_minutes": {
+          "name": "Duration",
+          "description": "The duration in whole minutes, where supported."
+        },
+        "subtypes": {
+          "name": "Subtypes",
+          "description": "Optional categories supported for this activity and species."
+        },
+        "custom_activity_id": {
+          "name": "Custom activity ID",
+          "description": "The EinVault ID to use with the Other activity type."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "log_walk": {
+      "name": "Log walk",
+      "description": "Record a walk in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "duration_minutes": {
+          "name": "Duration",
+          "description": "The duration in whole minutes, where supported."
+        },
+        "subtypes": {
+          "name": "Subtypes",
+          "description": "Optional categories supported for this activity and species."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "log_meal": {
+      "name": "Log meal",
+      "description": "Record a feeding in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "subtypes": {
+          "name": "Subtypes",
+          "description": "Optional categories supported for this activity and species."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "log_weight": {
+      "name": "Log weight",
+      "description": "Record a weight measurement in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "weight": {
+          "name": "Weight",
+          "description": "The measured weight as a positive number."
+        },
+        "unit": {
+          "name": "Unit",
+          "description": "The unit used for the measurement."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "log_health_event": {
+      "name": "Log health event",
+      "description": "Record a health event such as a vaccination or vet visit in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "type": {
+          "name": "Type",
+          "description": "The kind of entry to record."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A short title for the health event."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "vet_name": {
+          "name": "Vet name",
+          "description": "The vet who was involved, if applicable."
+        },
+        "vet_clinic": {
+          "name": "Vet clinic",
+          "description": "The clinic, if applicable."
+        },
+        "severity": {
+          "name": "Severity",
+          "description": "The severity of an incident."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "log_medication": {
+      "name": "Log medication dose",
+      "description": "Record a given dose for an active medication. This can complete a linked reminder.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "medication_id": {
+          "name": "Medication ID",
+          "description": "The ID of an active medication for this companion."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it happened. Leave empty to use the current time."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes for the entry."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Complete reminder",
+      "description": "Mark an open reminder done. A linked medication reminder can also record a dose.",
+      "fields": {
+        "device_id": {
+          "name": "Companion",
+          "description": "The Home Assistant device for the companion."
+        },
+        "reminder_id": {
+          "name": "Reminder ID",
+          "description": "The ID of an open reminder for this companion."
+        },
+        "idempotency_key": {
+          "name": "Idempotency key",
+          "description": "A stable key for the same intended entry and payload."
+        }
+      }
+    },
+    "refresh": {
+      "name": "Refresh EinVault",
+      "description": "Request an update of the selected EinVault instance.",
+      "fields": {
+        "config_entry_id": {
+          "name": "EinVault instance",
+          "description": "The configured instance to refresh."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_quick_log": {"message": "This Quick Log is not available for the selected companion."},
+    "quick_log_incomplete": {"message": "EinVault recorded {written} entries and skipped {skipped} steps for this Quick Log."},
+    "write_in_progress": {"message": "This EinVault action is already running."},
+    "reminder_completion_only": {"message": "Mark the reminder as completed here. Change its details or due date in EinVault."},
+    "history_disabled": {"message": "Enable history synchronization in the options for this EinVault instance first."},
+    "ambiguous_timestamp": {
+      "message": "This local time is ambiguous or invalid during a clock change. Use an ISO timestamp with an explicit UTC offset."
+    },
+    "walk_not_supported": {
+      "message": "EinVault does not support walks for this companion's species."
+    },
+    "invalid_duration": {
+      "message": "Enter the duration in whole minutes."
+    },
+    "duration_not_supported": {
+      "message": "The selected activity does not record a duration."
+    },
+    "invalid_custom_activity_type": {
+      "message": "Choose Other when supplying a custom activity ID."
+    },
+    "unknown_custom_activity": {
+      "message": "This active custom activity is not in the latest EinVault snapshot."
+    },
+    "invalid_weight": {
+      "message": "Enter a finite weight greater than zero."
+    },
+    "unknown_medication": {
+      "message": "This medication is not listed as active for the selected companion."
+    },
+    "unknown_reminder": {
+      "message": "This reminder is not listed as open for the selected companion."
+    },
+    "unknown_pet": {
+      "message": "Choose an EinVault companion device available to this instance."
+    },
+    "invalid_action": {
+      "message": "This EinVault action is unavailable."
+    },
+    "invalid_token": {
+      "message": "The EinVault token was rejected. Reauthenticate the instance."
+    },
+    "write_unconfirmed": {
+      "message": "EinVault did not confirm the write. Check EinVault before repeating this action."
+    },
+    "rate_limited": {
+      "message": "EinVault is rate limiting requests. Try again later."
+    },
+    "write_rejected": {
+      "message": "EinVault rejected the entry ({code})."
+    }
+  }
+}

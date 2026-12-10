@@ -1,0 +1,225 @@
+title: EinVault
+views:
+  - title: Haustierpflege
+    path: pflege
+    icon: mdi:paw
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heute
+            icon: mdi:calendar-today
+          - type: tile
+            entity: sensor.einvault_pet_last_meal
+            name: Letzte Fütterung
+            icon: mdi:food-drumstick
+          - type: tile
+            entity: sensor.einvault_pet_walks_today
+            name: Spaziergänge
+            icon: mdi:dog-side
+          - type: tile
+            entity: sensor.einvault_pet_total_walk_duration_today
+            name: Spazierdauer
+            icon: mdi:timer-outline
+          - type: tile
+            entity: sensor.einvault_pet_weight
+            name: Gewicht
+            icon: mdi:scale
+      - type: grid
+        cards:
+          - type: heading
+            heading: Schnellerfassung
+            icon: mdi:plus-circle-outline
+          - type: button
+            name: Gefüttert
+            icon: mdi:food-drumstick
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: einvault.log_meal
+              data:
+                device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
+          - type: button
+            name: Spaziergang
+            icon: mdi:dog-side
+            entity: script.einvault_pet_walk
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: button
+            name: Leckerli
+            icon: mdi:bone
+            entity: script.einvault_pet_treat
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: button
+            name: Spielen
+            icon: mdi:tennis-ball
+            entity: script.einvault_pet_play
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: button
+            name: Medikament
+            icon: mdi:pill
+            entity: script.einvault_pet_medication
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: button
+            name: Weitere Aktivität
+            icon: mdi:paw
+            entity: script.einvault_pet_activity
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: more-info
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gesundheit
+            icon: mdi:heart-pulse
+          - type: tile
+            entity: sensor.einvault_pet_last_medication_dose
+            name: Letzte Medikamentengabe
+            icon: mdi:pill
+          - type: markdown
+            title: Letzte Medikamentengaben
+            entity_id:
+              - sensor.einvault_pet_last_medication_dose
+            content: |
+              {% set entity = config.entity_id[0] %}
+              {% set doses = state_attr(entity, 'recent_doses') %}
+              {% if is_state(entity, 'unavailable') or doses is none %}
+              Medikamentengaben sind derzeit nicht verfügbar.
+              {% elif doses %}
+              <ul>
+              {% for dose in doses[:5] -%}
+              <li><strong>{{ dose.name | e | replace('\n', '<br>') }}</strong><br>
+              {{ as_local(as_datetime(dose.given_at)).strftime('%d.%m.%Y um %H:%M') }}</li>
+              {% endfor -%}
+              </ul>
+              {% else %}
+              Keine bekannten Medikamentengaben.
+              {% endif %}
+          - type: tile
+            entity: sensor.einvault_pet_open_reminders
+            name: Offene Erinnerungen
+            icon: mdi:bell-outline
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.einvault_pet_next_reminder
+                name: Nächste fällige Erinnerung
+              - entity: sensor.einvault_pet_last_weigh_in_date
+                name: Zuletzt gewogen
+          - type: markdown
+            title: Erinnerungen
+            entity_id:
+              - sensor.einvault_pet_open_reminders
+            content: |
+              {% set entity = config.entity_id[0] %}
+              {% if has_value(entity) %}
+                {% set reminders = state_attr(entity, 'reminders') or [] %}
+                {% if reminders %}
+                  {% set current = now() %}
+                  {% set groups = namespace(overdue=[], upcoming=[]) %}
+                  {% for item in reminders %}
+                    {% if as_datetime(item.due_at) < current %}
+                      {% set groups.overdue = groups.overdue + [item] %}
+                    {% else %}
+                      {% set groups.upcoming = groups.upcoming + [item] %}
+                    {% endif %}
+                  {% endfor %}
+                  {% for heading, items in [('Überfällig', groups.overdue), ('Anstehend', groups.upcoming)] %}
+                    {% if items %}
+              <h3>{{ heading }}</h3>
+              <ul>
+                      {% for item in items -%}
+              <li><strong>{{ item.title | e | replace('\n', '<br>') }}</strong><br>
+              Fällig am {{ as_local(as_datetime(item.due_at)).strftime('%d.%m.%Y um %H:%M') }}
+                {%- if item.description | default('', true) | trim %}<br>{{ item.description | trim | e | replace('\n', '<br>') }}{% endif %}</li>
+                      {% endfor -%}
+              </ul>
+                    {% endif %}
+                  {% endfor %}
+                {% else %}
+              Keine offenen Erinnerungen.
+                {% endif %}
+              {% else %}
+              Erinnerungen sind derzeit nicht verfügbar.
+              {% endif %}
+          - type: todo-list
+            entity: todo.einvault_pet_reminders
+            title: Erinnerungen erledigen
+            hide_create: true
+            hide_completed: true
+            hide_section_headers: true
+            display_order: duedate_asc
+          - type: history-graph
+            title: Gewichtsverlauf
+            hours_to_show: 168
+            entities:
+              - entity: sensor.einvault_pet_weight
+                name: Gewicht
+      - type: grid
+        cards:
+          - type: heading
+            heading: Aktivitäten
+            icon: mdi:clipboard-text-clock-outline
+          - type: tile
+            entity: sensor.einvault_pet_last_activity
+            name: Letzte Aktivität
+            icon: mdi:paw
+          - type: tile
+            entity: sensor.einvault_pet_activities_today
+            name: Aktivitäten heute
+            icon: mdi:counter
+          - type: markdown
+            title: Heutige Einträge
+            entity_id:
+              - sensor.einvault_pet_activities_today
+            content: |
+              {% set entity = 'sensor.einvault_pet_activities_today' %}
+              {% if has_value(entity) %}
+                {% set activities = state_attr(entity, 'activities') or [] %}
+                {% if activities %}
+              <ul>
+                  {% for activity in activities -%}
+              <li><strong>{{ as_local(as_datetime(activity.logged_at)).strftime('%H:%M') }}</strong> · {{ activity.name | e | replace('\n', '<br>') }}
+                {%- if activity.duration_minutes is not none %} · {{ activity.duration_minutes }} min{% endif %}
+                {%- if activity.subtypes | default([], true) %} · {{ activity.subtypes | join(', ') | e }}{% endif %}
+                {%- if activity.notes | default('', true) | trim %}<br><strong>Notizen</strong> · {{ activity.notes | trim | e | replace('\n', '<br>') }}{% endif %}</li>
+                  {% endfor -%}
+              </ul>
+                {% else %}
+              Für heute sind keine Aktivitäten erfasst.
+                {% endif %}
+                {% if states(entity) | int(0) > activities | count %}
+              Angezeigt werden die {{ activities | count }} neuesten Einträge.
+                {% endif %}
+              {% else %}
+              Aktivitäten sind derzeit nicht verfügbar.
+              {% endif %}
+          - type: history-graph
+            title: Tageswerte im Verlauf
+            hours_to_show: 48
+            entities:
+              - entity: sensor.einvault_pet_meals_today
+                name: Fütterungen
+              - entity: sensor.einvault_pet_walks_today
+                name: Spaziergänge

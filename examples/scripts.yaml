@@ -1,0 +1,213 @@
+# Add these scripts to Home Assistant's scripts.yaml. Adjust the device IDs and
+# medication sensor IDs when using the example with other pets.
+einvault_pet_treat: &pet_treat
+  alias: EinVault · Leckerli (Haustierpflege)
+  mode: single
+  variables:
+    pet_device_id: &pet_device "REPLACE_WITH_EINVAULT_DEVICE_ID"
+    activity_type: treat
+  fields:
+    subtypes:
+      name: Art
+      selector:
+        select:
+          multiple: true
+          options:
+            - {label: Kauartikel, value: chew}
+            - {label: Zahnpflege, value: dental}
+    timestamp: &timestamp
+      name: Zeitpunkt
+      description: Leer lassen, um die aktuelle Uhrzeit zu verwenden.
+      selector:
+        datetime: {}
+    notes: &notes
+      name: Notizen
+      selector:
+        text:
+          multiline: true
+  sequence: &log_activity
+    - if:
+        - condition: template
+          value_template: "{{ activity_type == 'walk' and duration_minutes | default(none) is none }}"
+      then:
+        - stop: Gib die Dauer des Spaziergangs an.
+          error: true
+    - &write_activity
+      action: einvault.log_activity
+      data: >-
+        {% set payload = dict(device_id=pet_device_id, type=activity_type) %}
+        {% if custom_activity_id | default('', true) %}
+          {% set payload = dict(payload, custom_activity_id=custom_activity_id) %}
+        {% endif %}
+        {% if duration_minutes | default(none) is not none %}
+          {% set payload = dict(payload, duration_minutes=duration_minutes) %}
+        {% endif %}
+        {% if subtypes | default([], true) %}
+          {% set payload = dict(payload, subtypes=subtypes) %}
+        {% endif %}
+        {% if timestamp | default('', true) %}
+          {% set payload = dict(payload, timestamp=timestamp) %}
+        {% endif %}
+        {% if notes | default('', true) %}
+          {% set payload = dict(payload, notes=notes) %}
+        {% endif %}
+        {{ payload }}
+
+einvault_pet_walk: &pet_walk
+  alias: EinVault · Spaziergang (Haustierpflege)
+  mode: single
+  variables:
+    pet_device_id: *pet_device
+    activity_type: walk
+  fields:
+    duration_minutes:
+      name: Dauer
+      required: true
+      selector: &duration_selector
+        number:
+          min: 1
+          max: 480
+          step: 1
+          mode: box
+          unit_of_measurement: min
+    subtypes:
+      name: Art
+      selector:
+        select:
+          multiple: true
+          options:
+            - {label: An der Leine, value: leash}
+            - {label: Ohne Leine, value: offleash}
+            - {label: Wanderung, value: hike}
+    timestamp: *timestamp
+    notes: *notes
+  sequence: *log_activity
+
+einvault_pet_play: &pet_play
+  alias: EinVault · Spielen (Haustierpflege)
+  mode: single
+  variables:
+    pet_device_id: *pet_device
+    activity_type: play
+  fields:
+    duration_minutes:
+      name: Dauer
+      selector: *duration_selector
+    subtypes:
+      name: Spielart
+      selector:
+        select:
+          multiple: true
+          options:
+            - {label: Apportieren, value: fetch}
+            - {label: Zerrspiel, value: tug}
+            - {label: Denkspiel, value: puzzle}
+            - {label: Mit Freunden, value: social}
+    timestamp: *timestamp
+    notes: *notes
+  sequence: *log_activity
+
+einvault_pet_medication: &pet_medication
+  alias: EinVault · Medikamentengabe (Haustierpflege)
+  mode: single
+  variables:
+    pet_device_id: *pet_device
+    medication_sensor: sensor.einvault_pet_last_medication_dose
+  fields:
+    medication:
+      name: Medikament
+      description: Wähle das aktive Medikament oder gib seinen genauen EinVault-Namen ein.
+      required: true
+      selector:
+        select:
+          mode: dropdown
+          custom_value: true
+          options: []
+    timestamp: *timestamp
+    notes: *notes
+    already_given:
+      name: Verabreichung bestätigen
+      description: Einschalten, wenn du das gewählte Medikament bereits verabreicht hast.
+      required: true
+      default: false
+      selector:
+        boolean: {}
+  sequence:
+    - if:
+        - condition: template
+          value_template: "{{ already_given | default(false) is not true }}"
+      then:
+        - stop: Bestätige, dass die Gabe bereits verabreicht wurde.
+          error: true
+    - variables:
+        medication_id: >-
+          {% set value = medication | default('', true) | trim %}
+          {% set medications = state_attr(medication_sensor, 'medications') or [] %}
+          {% set chosen_id = (choice_ids | default({})).get(value, value) %}
+          {% set by_id = medications | selectattr('id', 'equalto', chosen_id) | list %}
+          {% set by_name = medications | selectattr('name', 'equalto', value) | list %}
+          {{ by_id[0].id if by_id | count == 1 else by_name[0].id if by_name | count == 1 else '' }}
+    - if:
+        - condition: template
+          value_template: "{{ not medication_id }}"
+      then:
+        - stop: Wähle ein eindeutiges aktives Medikament für dieses Tier.
+          error: true
+    - action: einvault.log_medication
+      data: >-
+        {% set payload = dict(device_id=pet_device_id, medication_id=medication_id) %}
+        {% if timestamp | default('', true) %}
+          {% set payload = dict(payload, timestamp=timestamp) %}
+        {% endif %}
+        {% if notes | default('', true) %}
+          {% set payload = dict(payload, notes=notes) %}
+        {% endif %}
+        {{ payload }}
+
+einvault_pet_activity: &pet_activity
+  alias: EinVault · Weitere Aktivität (Haustierpflege)
+  mode: single
+  variables:
+    pet_device_id: *pet_device
+    activity_type: other
+    activity_sensor: sensor.einvault_instance_last_successful_sync
+  fields:
+    activity:
+      name: Aktivität
+      description: Wähle eine eigene Aktivität oder gib ihren genauen EinVault-Namen ein.
+      required: true
+      selector:
+        select:
+          mode: dropdown
+          custom_value: true
+          options: []
+    duration_minutes:
+      name: Dauer
+      description: Nur bei einer Aktivität mit Dauer ausfüllen.
+      selector: *duration_selector
+    timestamp: *timestamp
+    notes: *notes
+  sequence:
+    - variables:
+        selected_activity: >-
+          {% set value = activity | default('', true) | trim %}
+          {% set activities = state_attr(activity_sensor, 'custom_activities') or [] %}
+          {% set chosen_id = (choice_ids | default({})).get(value, value) %}
+          {% set by_id = activities | selectattr('id', 'equalto', chosen_id) | list %}
+          {% set by_name = activities | selectattr('name', 'equalto', value) | list %}
+          {{ by_id[0] if by_id | count == 1 else by_name[0] if by_name | count == 1 else {} }}
+    - if:
+        - condition: template
+          value_template: "{{ not selected_activity }}"
+      then:
+        - stop: Wähle eine eindeutige aktive eigene Aktivität.
+          error: true
+    - if:
+        - condition: template
+          value_template: "{{ duration_minutes | default(none) is not none and not selected_activity.has_duration }}"
+      then:
+        - stop: Diese Aktivität speichert keine Dauer. Leere das Feld Dauer.
+          error: true
+    - variables:
+        custom_activity_id: "{{ selected_activity.id }}"
+    - *write_activity

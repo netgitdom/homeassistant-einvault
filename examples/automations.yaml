@@ -1,0 +1,79 @@
+# Replace all REPLACE_WITH_* values, sensor IDs and notify.example_phone.
+# Copy only the examples you intend to use into your automation configuration.
+
+- id: einvault_example_zigbee_meal
+  alias: EinVault · Fütterung per Zigbee-Taster
+  # Example for ZHA. Use the command from your device's actual zha_event.
+  triggers:
+    - trigger: event
+      event_type: zha_event
+      event_data:
+        device_id: REPLACE_WITH_ZIGBEE_BUTTON_DEVICE_ID
+        command: REPLACE_WITH_ZHA_BUTTON_COMMAND
+  actions:
+    - action: einvault.log_meal
+      data:
+        device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
+        idempotency_key: "{{ trigger.event.context.id }}"
+  mode: single
+
+- id: einvault_example_no_meal_by_1900
+  alias: EinVault · Bis 19 Uhr keine Fütterung
+  triggers:
+    - trigger: time
+      at: "19:00:00"
+  conditions:
+    - condition: state
+      entity_id: sensor.einvault_pet_meals_today
+      state: "0"
+  actions:
+    - action: notify.example_phone
+      data:
+        title: EinVault
+        message: Für heute ist noch keine Fütterung eingetragen.
+  mode: single
+
+- id: einvault_example_medication_due
+  alias: EinVault · Fällige Medikamente
+  triggers:
+    - trigger: time
+      at: "08:00:00"
+  actions:
+    - variables:
+        due_titles: >-
+          {% set entity = 'sensor.einvault_pet_open_reminders' %}
+          {% set due = namespace(titles=[]) %}
+          {% if has_value(entity) %}
+            {% for reminder in state_attr(entity, 'reminders') or [] %}
+              {% if reminder.type == 'medication' and as_datetime(reminder.due_at) <= now() %}
+                {% set due.titles = due.titles + [reminder.title] %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+          {{ due.titles }}
+    - condition: template
+      value_template: "{{ due_titles | length > 0 }}"
+    - action: notify.example_phone
+      data:
+        title: EinVault · Medikamente
+        message: "Fällige Erinnerungen: {{ due_titles | join(', ') }}"
+  mode: single
+
+- id: einvault_example_walk_action
+  alias: EinVault · Spaziergang mit Dauer erfassen
+  # Fire einvault_example_walk_completed with duration_minutes: 25 to try it.
+  triggers:
+    - trigger: event
+      event_type: einvault_example_walk_completed
+  conditions:
+    - condition: template
+      value_template: >-
+        {% set duration = trigger.event.data.get('duration_minutes', 0) | float(0) %}
+        {{ 1 <= duration <= 480 and duration == duration | int }}
+  actions:
+    - action: einvault.log_walk
+      data:
+        device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
+        duration_minutes: "{{ trigger.event.data.duration_minutes | int }}"
+        idempotency_key: "{{ trigger.event.context.id }}"
+  mode: single

@@ -1,0 +1,463 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit EinVault verbinden",
+        "description": "Gib die Basis-URL und ein API-Token mit vollem Zugriff für deine lokale EinVault-Instanz ein.",
+        "data": {
+          "url": "EinVault-URL",
+          "token": "API-Token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "EinVault-API-Token ersetzen",
+        "data": {
+          "token": "Neues API-Token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die EinVault-API konnte nicht erreicht werden.",
+      "insufficient_scope": "Die Integration benötigt ein API-Token mit vollem Zugriff.",
+      "invalid_auth": "Das API-Token fehlt, ist ungültig oder abgelaufen.",
+      "invalid_url": "Gib eine gültige HTTP- oder HTTPS-Basis-URL ein.",
+      "rate_limited": "EinVault hat zu viele Anfragen erhalten. Versuche es in einer Minute erneut."
+    },
+    "abort": {
+      "already_configured": "Diese EinVault-Instanz ist bereits eingerichtet.",
+      "reauth_successful": "Das API-Token wurde aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "EinVault-Optionen",
+        "data": {
+          "scan_interval": "Abrufintervall",
+          "activity_language": "Sprache für Aktivitäten",
+          "history_sync": "EinVault-Historie synchronisieren",
+          "journal_start_date": "Startdatum für den Journal-Import",
+          "browser_url": "EinVault-URL im Browser"
+        },
+        "data_description": {
+          "activity_language": "Anzeigesprache für Standardaktivitäten und deren Untertypen.",
+          "history_sync": "Kopiert verfügbare EinVault-Daten in den lokalen Home-Assistant-Speicher und seine Sicherungen.",
+          "journal_start_date": "Optional. Frühester Tag, ab dem Journale abgefragt werden. Ohne Startdatum wird nur das Journal für heute abgefragt.",
+          "browser_url": "Optional. Adresse für den Link auf der Geräteübersicht, wenn dein Browser EinVault unter einer anderen Adresse als Home Assistant erreicht."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Gib eine gültige HTTP- oder HTTPS-Adresse ein."
+    }
+  },
+  "selector": {
+    "activity_type": {
+      "options": {
+        "walk": "Spaziergang",
+        "meal": "Mahlzeit",
+        "bathroom": "Geschäft",
+        "litter": "Katzenklo",
+        "treat": "Leckerli",
+        "play": "Spielen",
+        "grooming": "Pflege",
+        "other": "Sonstiges"
+      }
+    },
+    "health_type": {
+      "options": {
+        "vet_visit": "Tierarztbesuch",
+        "vaccination": "Impfung",
+        "medication": "Medikamenteneintrag",
+        "procedure": "Behandlung",
+        "other": "Sonstiges",
+        "incident": "Vorfall"
+      }
+    },
+    "severity": {
+      "options": {
+        "mild": "Leicht",
+        "moderate": "Mittel",
+        "severe": "Schwer"
+      }
+    },
+    "activity_language": {
+      "options": {
+        "auto": "Systemsprache von Home Assistant",
+        "de": "Deutsch",
+        "en": "Englisch"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {"name": "Jetzt synchronisieren"},
+      "walk_30_minutes": {"name": "Spaziergang 30 Minuten erfassen"}
+    },
+    "todo": {
+      "reminders": {"name": "Erinnerungen"}
+    },
+    "sensor": {
+      "profile": {"name": "Tierprofil"},
+      "device_id": {"name": "Geräte-ID"},
+      "last_activity": {
+        "name": "Letzte Aktivität",
+        "state": {
+          "walk": "Spaziergang",
+          "meal": "Mahlzeit",
+          "bathroom": "Geschäft",
+          "litter": "Katzenklo",
+          "treat": "Leckerli",
+          "play": "Spielen",
+          "grooming": "Pflege",
+          "other": "Sonstiges"
+        },
+        "state_attributes": {
+          "activity_type": {"name": "Aktivitätstyp (API)"},
+          "logged_at": {"name": "Erfasst um"},
+          "notes": {"name": "Notizen"},
+          "duration_minutes": {"name": "Dauer (min)"},
+          "subtypes": {
+            "name": "Untertypen",
+            "state": {
+              "pee": "Pipi",
+              "poop": "Häufchen",
+              "scoop": "Gereinigt",
+              "change": "Streu gewechselt",
+              "leash": "An der Leine",
+              "offleash": "Ohne Leine",
+              "hike": "Wanderung",
+              "breakfast": "Frühstück",
+              "lunch": "Mittagessen",
+              "dinner": "Abendessen",
+              "snack": "Snack",
+              "fetch": "Apportieren",
+              "tug": "Zerrspiel",
+              "puzzle": "Denkspiel",
+              "social": "Mit Freunden",
+              "chase": "Jagen",
+              "bath": "Bad",
+              "brush": "Bürsten",
+              "trim": "Schneiden",
+              "nails": "Krallen",
+              "teeth": "Zähne",
+              "ears": "Ohren",
+              "chew": "Kauartikel",
+              "dental": "Zahnpflege",
+              "training": "Training"
+            }
+          }
+        }
+      },
+      "last_activity_time": {"name": "Zeitpunkt der letzten Aktivität"},
+      "last_meal": {"name": "Letzte Fütterung"},
+      "meals_today": {"name": "Fütterungen heute"},
+      "last_walk": {"name": "Letzter Spaziergang"},
+      "walks_today": {"name": "Spaziergänge heute"},
+      "walk_minutes_today": {"name": "Gesamtdauer der Spaziergänge heute"},
+      "last_walk_duration": {"name": "Dauer des letzten Spaziergangs"},
+      "weight": {"name": "Gewicht", "state_attributes": {"notes": {"name": "Notizen"}}},
+      "weight_date": {"name": "Datum der letzten Gewichtsmessung"},
+      "last_play": {"name": "Zuletzt gespielt"},
+      "last_treat": {"name": "Letzte Leckerli-Gabe"},
+      "last_medication": {"name": "Letzte Medikamentengabe", "state_attributes": {"medications": {"name": "Aktive Medikamente"}, "medication_name": {"name": "Medikament"}, "dose": {"name": "Dosierung"}, "instructions": {"name": "Anleitung"}, "recent_doses": {"name": "Letzte Medikamentengaben"}}},
+      "open_reminders": {"name": "Offene Erinnerungen", "state_attributes": {"reminders": {"name": "Offene Erinnerungen"}}},
+      "next_reminder": {"name": "Nächste Erinnerung"},
+      "last_sync": {
+        "name": "Letzte erfolgreiche Synchronisierung",
+        "state_attributes": {
+          "custom_activities": {"name": "Aktive benutzerdefinierte Aktivitäten"},
+          "history_status": {"name": "Status der Historien-Synchronisierung", "state": {"waiting": "Wartet", "syncing": "Synchronisiert", "synced": "Aktuell", "error": "Synchronisierung fehlgeschlagen"}},
+          "history_synced_at": {"name": "Letzte Historien-Synchronisierung"},
+          "weight_history": {"name": "Historische Gewichtsstatistiken"}
+        }
+      },
+      "activities_today": {"name": "Aktivitäten heute", "state_attributes": {"activities": {"name": "Letzte Aktivitäten"}}}
+    }
+  },
+  "services": {
+    "get_history": {
+      "name": "EinVault-Historie abrufen",
+      "description": "Liest das lokale Archiv oder zeigt den Stand der Synchronisierung. Erfordert Administratorrechte in Home Assistant.",
+      "fields": {
+        "config_entry_id": {"name": "EinVault-Instanz", "description": "Die Instanz, deren Archiv du abrufen möchtest."},
+        "category": {"name": "Kategorie", "description": "Wähle Summary für Anzahl und Status oder eine Kategorie für die Einträge."},
+        "device_id": {"name": "Tier", "description": "Schränkt die gewählte Kategorie optional auf dieses Tier ein."},
+        "limit": {"name": "Seitengröße", "description": "Maximale Anzahl zurückgegebener Einträge."},
+        "offset": {"name": "Offset", "description": "Anzahl zu überspringender Einträge."}
+      }
+    },
+    "log_activity": {
+      "name": "Aktivität erfassen",
+      "description": "Erfasst eine Standardaktivität oder benutzerdefinierte Aktivität in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Die Art des Eintrags."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "duration_minutes": {
+          "name": "Dauer",
+          "description": "Die Dauer in ganzen Minuten, sofern die Aktivität eine Dauer erfasst."
+        },
+        "subtypes": {
+          "name": "Untertypen",
+          "description": "Optionale, für Aktivität und Tierart unterstützte Kategorien."
+        },
+        "custom_activity_id": {
+          "name": "ID der benutzerdefinierten Aktivität",
+          "description": "Die EinVault-ID für den Aktivitätstyp Sonstiges."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "log_walk": {
+      "name": "Spaziergang erfassen",
+      "description": "Erfasst einen Spaziergang in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "duration_minutes": {
+          "name": "Dauer",
+          "description": "Die Dauer in ganzen Minuten, sofern die Aktivität eine Dauer erfasst."
+        },
+        "subtypes": {
+          "name": "Untertypen",
+          "description": "Optionale, für Aktivität und Tierart unterstützte Kategorien."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "log_meal": {
+      "name": "Fütterung erfassen",
+      "description": "Erfasst eine Fütterung in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "subtypes": {
+          "name": "Untertypen",
+          "description": "Optionale, für Aktivität und Tierart unterstützte Kategorien."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "log_weight": {
+      "name": "Gewicht erfassen",
+      "description": "Erfasst eine Gewichtsmessung in EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "weight": {
+          "name": "Gewicht",
+          "description": "Das gemessene Gewicht als positive Zahl."
+        },
+        "unit": {
+          "name": "Einheit",
+          "description": "Die Einheit der Gewichtsmessung."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "log_health_event": {
+      "name": "Gesundheitsereignis erfassen",
+      "description": "Erfasst ein Gesundheitsereignis wie eine Impfung oder einen Tierarztbesuch.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Die Art des Eintrags."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Ein kurzer Titel für das Gesundheitsereignis."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "vet_name": {
+          "name": "Tierarzt",
+          "description": "Name des behandelnden Tierarztes, falls zutreffend."
+        },
+        "vet_clinic": {
+          "name": "Tierarztpraxis",
+          "description": "Name der Praxis, falls zutreffend."
+        },
+        "severity": {
+          "name": "Schweregrad",
+          "description": "Der Schweregrad eines Vorfalls."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "log_medication": {
+      "name": "Medikamentengabe erfassen",
+      "description": "Erfasst die Gabe eines aktiven Medikaments. Dabei kann eine verknüpfte Erinnerung abgeschlossen werden.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "medication_id": {
+          "name": "Medikamenten-ID",
+          "description": "Die ID eines aktiven Medikaments für dieses Tier."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Ereignisses. Ohne Angabe wird die aktuelle Zeit verwendet."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen zum Eintrag."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Erinnerung abschließen",
+      "description": "Schließt eine offene Erinnerung ab. Bei einer verknüpften Medikamentenerinnerung kann auch eine Gabe erfasst werden.",
+      "fields": {
+        "device_id": {
+          "name": "Tier",
+          "description": "Das Home-Assistant-Gerät des Tiers."
+        },
+        "reminder_id": {
+          "name": "Erinnerungs-ID",
+          "description": "Die ID einer offenen Erinnerung für dieses Tier."
+        },
+        "idempotency_key": {
+          "name": "Idempotenzschlüssel",
+          "description": "Ein stabiler Schlüssel für denselben beabsichtigten Eintrag mit denselben Daten."
+        }
+      }
+    },
+    "refresh": {
+      "name": "EinVault aktualisieren",
+      "description": "Fordert eine Aktualisierung der gewählten EinVault-Instanz an.",
+      "fields": {
+        "config_entry_id": {
+          "name": "EinVault-Instanz",
+          "description": "Die eingerichtete Instanz, die aktualisiert werden soll."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_quick_log": {"message": "Dieser Quick Log ist für das ausgewählte Tier nicht verfügbar."},
+    "quick_log_incomplete": {"message": "EinVault hat {written} Einträge erfasst und {skipped} Schritte dieses Quick Logs übersprungen."},
+    "write_in_progress": {"message": "Diese EinVault-Aktion läuft bereits."},
+    "reminder_completion_only": {"message": "Hier kannst du die Erinnerung als erledigt markieren. Inhalt und Fälligkeit änderst du in EinVault."},
+    "history_disabled": {"message": "Aktiviere zuerst die Historien-Synchronisierung in den Optionen dieser EinVault-Instanz."},
+    "ambiguous_timestamp": {
+      "message": "Diese lokale Uhrzeit ist wegen der Zeitumstellung mehrdeutig oder ungültig. Gib einen ISO-Zeitstempel mit explizitem UTC-Offset ein."
+    },
+    "walk_not_supported": {
+      "message": "EinVault unterstützt für diese Tierart keine Spaziergänge."
+    },
+    "invalid_duration": {
+      "message": "Gib die Dauer in ganzen Minuten an."
+    },
+    "duration_not_supported": {
+      "message": "Für die ausgewählte Aktivität wird keine Dauer erfasst."
+    },
+    "invalid_custom_activity_type": {
+      "message": "Wähle Sonstiges, wenn du eine benutzerdefinierte Aktivität angibst."
+    },
+    "unknown_custom_activity": {
+      "message": "Diese aktive benutzerdefinierte Aktivität ist im letzten EinVault-Datenstand nicht vorhanden."
+    },
+    "invalid_weight": {
+      "message": "Gib ein endliches Gewicht größer als null an."
+    },
+    "unknown_medication": {
+      "message": "Das Medikament ist für das ausgewählte Tier nicht als aktiv aufgeführt."
+    },
+    "unknown_reminder": {
+      "message": "Die Erinnerung ist für das ausgewählte Tier nicht als offen aufgeführt."
+    },
+    "unknown_pet": {
+      "message": "Wähle das Gerät eines Tiers, das für diese EinVault-Instanz verfügbar ist."
+    },
+    "invalid_action": {
+      "message": "Diese EinVault-Aktion ist nicht verfügbar."
+    },
+    "invalid_token": {
+      "message": "EinVault hat das Token abgelehnt. Melde die Instanz erneut an."
+    },
+    "write_unconfirmed": {
+      "message": "EinVault hat den Schreibzugriff nicht bestätigt. Prüfe den Eintrag in EinVault, bevor du die Aktion wiederholst."
+    },
+    "rate_limited": {
+      "message": "Das EinVault-Anfragelimit wurde erreicht. Versuche es später erneut."
+    },
+    "write_rejected": {
+      "message": "EinVault hat den Eintrag abgelehnt ({code})."
+    }
+  }
+}

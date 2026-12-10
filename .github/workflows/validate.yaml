@@ -1,0 +1,43 @@
+name: Validate EinVault
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ruff
+        run: |
+          python3 -m pip install ruff
+          ruff check --target-version py314 --select E,F,I,UP --ignore E501 custom_components tests
+          ruff format --check --target-version py314 custom_components tests
+      - name: Dashboard strategy tests
+        run: node --test tests/test_dashboard.mjs
+      - name: Mock tests on Home Assistant 2026.12.1
+        run: |
+          docker run --rm --entrypoint /bin/sh \
+            --volume "${GITHUB_WORKSPACE}:/project:ro" \
+            ghcr.io/home-assistant/home-assistant:2026.12.1 -ec '
+              python -m pip install --target /tmp/einvault-test-deps pytest
+              PYTHONPATH=/project:/tmp/einvault-test-deps python -m pytest -q -p no:cacheprovider /project/tests
+            '
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hacs/action@main
+        with:
+          category: integration
+          comment: false

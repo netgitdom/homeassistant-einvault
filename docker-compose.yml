@@ -1,0 +1,192 @@
+# EinVault — Production
+# https://github.com/davefatkin/einvault
+#
+# 1. Edit ORIGIN below to match your domain
+# 2. Uncomment TZ below and set it to your timezone
+# 3. mkdir -p ./data
+# 4. docker compose up -d
+#
+# Start the optional Home Assistant test instance with:
+# docker compose --profile ha-dev up -d
+
+services:
+  einvault:
+    image: ghcr.io/davefatkin/einvault:latest
+    container_name: einvault
+    restart: unless-stopped
+
+    ports:
+      - '127.0.0.1:3000:3000'
+
+    volumes:
+      - ./data:/data
+
+    user: '1000:1000'
+
+    environment:
+      # Your public URL — must match the address you access EinVault from.
+      # Used for CSRF protection; the app will reject form submissions without it.
+      #ORIGIN: https://einvault.yourdomain.com
+      ORIGIN: ${ORIGIN:-http://localhost:3000}
+
+      # Sets the dates the app shows, the calendar feed's all-day dates and recurring
+      # reminder times, and when celebration notifications go out.
+      # Defaults to UTC if omitted. Example: America/New_York, Europe/London
+      TZ: Europe/Berlin
+
+      NODE_ENV: production
+      DATABASE_URL: /data/einvault.db
+      # Maximum image upload size in MB. BODY_SIZE_LIMIT is derived automatically.
+      UPLOAD_MAX_MB: 10
+      # Maximum journal video upload size in MB (stored as-is, no transcoding).
+      VIDEO_MAX_MB: 100
+      # Maximum journal photos and videos (combined) per companion per day.
+      MAX_DAILY_MEDIA: 5
+      # Maximum photos and videos (combined) attached to a single note.
+      MAX_NOTE_MEDIA: 10
+      # Maximum documents (uploads and Paperless references) per companion.
+      MAX_DOCUMENTS_PER_COMPANION: 200
+      # Default undo window (seconds) for dismissing a Reminder. 0 disables it.
+      # Each user can override in their settings.
+      REMINDER_UNDO_SECONDS: 7
+
+      # Optional: server-side video transcoding (off by default).
+      # Set VIDEO_TRANSCODE=true to transcode uploaded videos to H.264/AAC MP4
+      # (+ poster) in the background so they play in every browser. ffmpeg ships
+      # in the image. Transcoding is CPU-intensive — note the cpus limit below;
+      # raise it if you enable this and process large clips. Scratch files are
+      # written under /data (disk), never the 64 MB /tmp tmpfs.
+      # VIDEO_TRANSCODE: 'true'
+      # Keep the source video alongside the transcode (default true). The
+      # original is never served; set false to discard it and save space.
+      # VIDEO_KEEP_ORIGINAL: 'true'
+      # Cost caps (input is stored as-is if it exceeds any): defaults shown.
+      # VIDEO_TRANSCODE_MAX_MB: 100
+      # VIDEO_TRANSCODE_MAX_SECONDS: 600
+      # VIDEO_TRANSCODE_MAX_WIDTH: 4096
+      # VIDEO_TRANSCODE_MAX_HEIGHT: 4096
+      # VIDEO_TMP_DIR: /data/transcode-tmp
+
+      # Optional: external image storage (S3-compatible)
+      # By default avatars and journal photos are written to /data/uploads.
+      # Set STORAGE_BACKEND=s3 to route NEW uploads to an S3-compatible bucket
+      # (AWS S3, Garage, MinIO, Backblaze B2, Cloudflare R2). Existing photos
+      # remain on disk; per-row provider tracking keeps reads consistent.
+      # Downloads use short-lived presigned URLs (302 redirect from the app).
+      # STORAGE_BACKEND: s3
+      # S3_ENDPOINT: https://s3.garage.example.com
+      # S3_BUCKET: einvault
+      # S3_REGION: auto
+      # S3_ACCESS_KEY_ID:
+      # S3_SECRET_ACCESS_KEY:
+      # Set true for path-style endpoints (Garage, MinIO). Leave unset for AWS/R2.
+      # S3_FORCE_PATH_STYLE: 'true'
+      # Lifetime of a presigned download URL. Lower = stricter access.
+      # S3_PRESIGN_TTL_SECONDS: 300
+
+      # Optional: Immich integration (reference mode)
+      # When set, users can attach existing Immich assets to journal entries
+      # and avatars. EinVault stores a reference and proxies reads through
+      # the API key; it never uploads or deletes from Immich.
+      # IMMICH_URL: http://immich.local:2283
+      # IMMICH_API_KEY:
+      # Optional: restrict picker to a single Immich album.
+      # IMMICH_ALBUM_ID:
+
+      # Optional: Paperless-ngx document import (reference mode)
+      # When set, members and admins can attach Paperless documents to a
+      # companion. EinVault stores a reference and proxies reads through the
+      # token; it never uploads or deletes from Paperless. Both URL and token
+      # must be set together.
+      # PAPERLESS_URL: http://paperless.local:8000
+      # PAPERLESS_API_TOKEN:
+      # Optional but recommended: restrict picker/import to a single tag ID.
+      # PAPERLESS_TAG_ID:
+
+      # Optional: SMTP email
+      # Enables outbound mail and the self-service "Forgot password?" flow on
+      # the login page. Disabled unless SMTP_HOST and SMTP_FROM are both set.
+      # ORIGIN above must be correct: password reset links are built from it.
+      # SMTP_HOST: smtp.example.com
+      # SMTP_PORT: 587
+      # Set true for implicit TLS (465). Default is STARTTLS on 587.
+      # SMTP_SECURE: 'true'
+      # Leave unset for unauthenticated LAN relays.
+      # SMTP_USER:
+      # SMTP_PASS:
+      # SMTP_FROM: 'EinVault <einvault@example.com>'
+
+      # Optional: ntfy push notifications
+      # Configures the ntfy server only; each user sets their own topic under
+      # Settings -> Notifications. Disabled unless NTFY_URL is set.
+      # NTFY_URL: https://ntfy.sh
+      # NTFY_TOKEN:
+
+      # Calendar feed: past-event window in days (0 = full history); set ENABLED=false to disable the feed
+      # CALENDAR_FEED_HISTORY_DAYS: 90
+      # CALENDAR_FEED_ENABLED: 'true'
+
+      # Bearer-token API (token creation + /api endpoints); set false to disable
+      # API_TOKENS_ENABLED: 'true'
+      # Bearer API requests per client IP per minute
+      # API_RATE_LIMIT_PER_MINUTE: 30
+
+      # Read-only public demo mode. When true, login becomes a role picker and
+      # all writes are blocked. Leave unset/false for real instances.
+      # DEMO_MODE: 'true'
+
+      # Optional: two-factor authentication (2FA). 32-byte base64 key that
+      # encrypts stored TOTP secrets. Required to enable 2FA.
+      # Generate with: openssl rand -base64 32
+      # TWOFA_ENC_KEY:
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+
+    deploy:
+      resources:
+        limits:
+          # 0.5 / 256M is plenty for the app itself. If you enable VIDEO_TRANSCODE,
+          # raise both: transcoding bursts ffmpeg (capped at 2 threads, one job at
+          # a time) and the worker buffers the whole clip in memory. Suggested with
+          # transcoding on: cpus '1.5' (1.0 on a small host, 2.0 for fastest), and
+          # memory 512M (1G if you allow large/4K clips) to avoid an OOM mid-job.
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          memory: 64M
+
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.1
+    profiles: [ha-dev]
+    depends_on:
+      einvault:
+        condition: service_healthy
+    stop_grace_period: 60s
+
+    ports:
+      - '127.0.0.1:8123:8123'
+
+    environment:
+      TZ: Europe/Berlin
+
+    volumes:
+      - homeassistant_config:/config
+      - ./custom_components:/config/custom_components:ro
+
+    # Use http://einvault:3000 as the EinVault URL inside Home Assistant.
+
+volumes:
+  homeassistant_config:

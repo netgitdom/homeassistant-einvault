@@ -1,0 +1,166 @@
+log_activity:
+  fields:
+    device_id: &pet
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: einvault
+    type:
+      required: true
+      selector:
+        select:
+          translation_key: activity_type
+          options: [walk, meal, bathroom, litter, treat, play, grooming, other]
+    timestamp: &timestamp
+      selector:
+        datetime:
+    duration_minutes: &duration
+      selector:
+        number:
+          min: 1
+          max: 480
+          step: 1
+          mode: box
+          unit_of_measurement: min
+    subtypes: &subtypes
+      selector:
+        select:
+          multiple: true
+          options: [pee, poop, scoop, change, leash, offleash, hike, breakfast, lunch, dinner, snack, fetch, tug, puzzle, social, chase, bath, brush, trim, nails, teeth, ears, chew, dental, training]
+    custom_activity_id:
+      selector:
+        text:
+    notes: &notes
+      selector:
+        text:
+          multiline: true
+    idempotency_key: &idempotency
+      advanced: true
+      selector:
+        text:
+log_walk:
+  fields:
+    device_id: *pet
+    timestamp: *timestamp
+    duration_minutes: *duration
+    subtypes:
+      selector:
+        select:
+          multiple: true
+          options: [leash, offleash, hike]
+    notes: *notes
+    idempotency_key: *idempotency
+log_meal:
+  fields:
+    device_id: *pet
+    timestamp: *timestamp
+    subtypes:
+      selector:
+        select:
+          multiple: true
+          options: [breakfast, lunch, dinner, snack]
+    notes: *notes
+    idempotency_key: *idempotency
+log_weight:
+  fields:
+    device_id: *pet
+    weight:
+      required: true
+      selector:
+        number:
+          min: 0
+          step: 0.001
+          mode: box
+    unit:
+      required: true
+      selector:
+        select:
+          options: [kg, lbs, g, oz]
+    timestamp: *timestamp
+    notes: *notes
+    idempotency_key: *idempotency
+log_health_event:
+  fields:
+    device_id: *pet
+    type:
+      required: true
+      selector:
+        select:
+          translation_key: health_type
+          options: [vet_visit, vaccination, medication, procedure, other, incident]
+    title:
+      required: true
+      selector:
+        text:
+    timestamp: *timestamp
+    notes: *notes
+    vet_name:
+      selector:
+        text:
+    vet_clinic:
+      selector:
+        text:
+    severity:
+      selector:
+        select:
+          translation_key: severity
+          options: [mild, moderate, severe]
+    idempotency_key: *idempotency
+log_medication:
+  fields:
+    device_id: *pet
+    medication_id:
+      required: true
+      selector:
+        text:
+    timestamp: *timestamp
+    notes: *notes
+    idempotency_key: *idempotency
+complete_reminder:
+  fields:
+    device_id: *pet
+    reminder_id:
+      required: true
+      selector:
+        text:
+    idempotency_key: *idempotency
+refresh:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: einvault
+get_history:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: einvault
+    category:
+      default: summary
+      selector:
+        select:
+          options: [summary, companions, activities, weight, health_events, incident_updates, incident_links, reminders, medications, custom_activities, quick_logs, notes, journal, shifts, users]
+    device_id:
+      selector:
+        device:
+          filter:
+            - integration: einvault
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 500
+          step: 1
+          mode: box
+    offset:
+      default: 0
+      selector:
+        number:
+          min: 0
+          step: 1
+          mode: box
