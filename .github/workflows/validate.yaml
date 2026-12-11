@@ -20,11 +20,11 @@ jobs:
           ruff format --check --target-version py314 custom_components tests
       - name: Dashboard strategy tests
         run: node --test tests/test_dashboard.mjs
-      - name: Mock tests on Home Assistant 2026.12.1
+      - name: Mock tests on Home Assistant 2026.12.2
         run: |
           docker run --rm --entrypoint /bin/sh \
             --volume "${GITHUB_WORKSPACE}:/project:ro" \
-            ghcr.io/home-assistant/home-assistant:2026.12.1 -ec '
+            ghcr.io/home-assistant/home-assistant:2026.12.2 -ec '
               python -m pip install --target /tmp/einvault-test-deps pytest
               PYTHONPATH=/project:/tmp/einvault-test-deps python -m pytest -q -p no:cacheprovider /project/tests
             '

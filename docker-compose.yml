@@ -169,7 +169,7 @@ services:
       start_period: 15s
 
   homeassistant:
-    image: ghcr.io/home-assistant/home-assistant:2026.12.1
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
     profiles: [ha-dev]
     depends_on:
       einvault:

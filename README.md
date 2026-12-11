@@ -11,7 +11,7 @@ Die Custom Integration verbindet Home Assistant lokal mit EinVault. Sie zeigt Ak
 
 Öffne **Last activity** und klappe **Attributes** auf, um Zeitpunkt, Notizen, Dauer und Untertypen der letzten Aktivität zu sehen, soweit diese vorliegen. Benutzerdefinierte Aktivitäten behalten ihren in EinVault vergebenen Namen. Automationen können den sprachunabhängigen API-Code im Attribut `activity_type` verwenden. Der Spielsensor verwendet EinVaults Standardtyp `play`.
 
-Die Integration wurde für EinVault 1.17.0 und Home Assistant Core 2026.12.1 entwickelt. Die [API-Analyse](docs/api-analysis.md) beschreibt die verfügbaren Daten und die geplanten Erweiterungen.
+Die Integration wurde für EinVault 1.17.0 und Home Assistant Core 2026.12.2 entwickelt. Die [API-Analyse](docs/api-analysis.md) beschreibt die verfügbaren Daten und die geplanten Erweiterungen.
 
 ## Tierprofil
 
