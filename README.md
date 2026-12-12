@@ -119,11 +119,27 @@ Das Archiv bildet die verfügbaren Listen bei erfolgreichen Synchronisierungen a
 
 ## Lokale Entwicklung
 
+Für Zugriffe auf die lokalen Entwicklungs-APIs brauchst du eine `.env` im
+Projektverzeichnis. Falls du noch keine `.env` hast, kopiere die
+[`.env.example`](.env.example).
+
+```sh
+cp .env.example .env
+```
+
+Starte die lokalen Instanzen von EinVault und Home Assistant.
+
 ```sh
 docker compose --profile ha-dev up -d
 ```
 
-Die Testinstanz ist am Mac unter `http://localhost:8123` erreichbar. Home Assistant lädt Änderungen am Python-Code nach einem Neustart.
+Lege bei der Einrichtung in jeder Anwendung selbst ein Token an und trage
+beide Werte in deine `.env` ein.
+
+- `EINVAULT_TOKEN_DEV` ermöglicht den Zugriff auf die lokale EinVault-API. Erstelle das API-Token in EinVault unter `http://localhost:3000` mit **Full**-Zugriff für die Integration.
+- `HOMEASSISTANT_TOKEN_DEV` ermöglicht den Zugriff auf die lokale Home-Assistant-API. Erstelle das Zugriffstoken in Home Assistant unter `http://localhost:8123`.
+
+Home Assistant lädt Änderungen am Python-Code nach einem Neustart.
 
 Die Mock-Tests lassen sich mit der Python- und Home-Assistant-Version des Entwicklungscontainers ausführen.
 
