@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import probatio as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import (
@@ -169,6 +170,51 @@ async def _async_check_control(
         raise Unauthorized(
             context=context, entity_id=entity_id, permission=POLICY_CONTROL
         )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "einvault/activity_options",
+        vol.Required(CONF_DEVICE_ID): cv.string,
+    }
+)
+@websocket_api.async_response
+async def websocket_activity_options(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the current activity choices for a companion the user can control."""
+    device, entry = service.async_get_device_and_config_entry(
+        hass, DOMAIN, msg[CONF_DEVICE_ID]
+    )
+    pet_id = _companion_id(device, entry)
+    platform, key = _CONTROL_ENTITY["log_activity"]
+    await _async_check_control(
+        hass, connection.context(msg), platform, f"{entry.entry_id}:{pet_id}:{key}"
+    )
+    data = entry.runtime_data.data
+    if (pet := data.companions.get(pet_id)) is None:
+        raise _validation_error("unknown_pet")
+    medications = pet.attributes.get("last_medication", {}).get("medications", [])
+    if medications:
+        platform, key = _CONTROL_ENTITY["log_medication"]
+        try:
+            await _async_check_control(
+                hass,
+                connection.context(msg),
+                platform,
+                f"{entry.entry_id}:{pet_id}:{key}",
+            )
+        except Unauthorized:
+            medications = []
+    connection.send_result(
+        msg["id"],
+        {
+            "name": device.name_by_user or pet.name,
+            "species": pet.species,
+            "custom_activities": list(data.custom_activities.values()),
+            "medications": medications,
+        },
+    )
 
 
 def _timestamp(hass: HomeAssistant, value: datetime) -> str:

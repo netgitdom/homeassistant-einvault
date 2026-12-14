@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 const elements = new Map();
-globalThis.window = {};
+globalThis.window = new EventTarget();
 globalThis.HTMLElement = class extends EventTarget {
   append(element) { this.child = element; }
 };
@@ -11,8 +11,10 @@ globalThis.document = {
   createElement: (tag) => tag === "ha-form" ? new EventTarget() : new (elements.get(tag))(),
 };
 await import("../custom_components/einvault/dashboard.js");
+const { activityChoices } = await import("../custom_components/einvault/activity-dialog.js");
 
 const Strategy = elements.get("ll-strategy-dashboard-einvault");
+const QuickLogs = elements.get("ll-strategy-section-einvault-quick-logs");
 const devices = {
   dog: { id: "dog", identifiers: [["einvault", "entry-a:pet-1"]], name: "Dog" },
   bird: { id: "bird", identifiers: [["einvault", "entry-b:pet-1"]], name: "Bird", name_by_user: "Kiwi" },
@@ -26,11 +28,14 @@ const entries = [
   { device_id: "dog", translation_key: "activities_today", entity_id: "sensor.activity_count" },
   { device_id: "dog", translation_key: "last_medication", entity_id: "sensor.doses" },
   { device_id: "dog", unique_id: "entry-a:pet-1:quick_log:1", entity_id: "button.routine" },
+  { device_id: "dog", unique_id: "entry-a:pet-1:custom_activity:1", entity_id: "button.custom" },
+  { device_id: "dog", unique_id: "entry-a:pet-1:walk_30_minutes", entity_id: "button.walk" },
   { device_id: "dog", entity_id: "todo.renamed_reminders" },
   { device_id: "bird", translation_key: "weight", entity_id: "sensor.bird_weight" },
   { device_id: "bird", translation_key: "meals_today", entity_id: "sensor.bird_meal_count" },
   { device_id: "dog", translation_key: "last_meal", entity_id: "sensor.disabled", disabled_by: "user" },
   { config_entry_id: "entry-a", translation_key: "last_sync", entity_id: "sensor.sync" },
+  { config_entry_id: "entry-a", translation_key: "refresh", entity_id: "button.sync" },
 ].map((entry) => ({ platform: "einvault", ...entry }));
 const hass = {
   devices, language: "en",
@@ -69,11 +74,83 @@ test("uses current entity IDs and only the selected pet's buttons, reminders and
   assert(generated.some((card) => card.entity === "todo.renamed_reminders"));
   assert(generated.some((card) => card.content?.includes("recent_doses")));
   assert.equal(generated.find((card) => card.entity === "button.routine").tap_action.target.entity_id, "button.routine");
-  assert.equal(generated.find((card) => card.tap_action?.perform_action === "einvault.log_meal").tap_action.data.device_id, "dog");
   assert.deepEqual(generated.find((card) => card.type === "statistics-graph").entities, [
     { entity: "einvault:dog_trend", name: "Zuletzt bekanntes Gewicht" },
   ]);
   assert(!generated.some((card) => ["sensor.bird_weight", "sensor.disabled"].includes(card.entity)));
+});
+
+test("quick logging contains only EinVault Quick Logs and free logging opens a dialog", async () => {
+  const { views } = await Strategy.generate({
+    quick_scripts: { dog: ["script.old_button"] },
+  }, hass);
+  const [dog, bird] = views;
+  const quickLog = dog.sections.find(({ cards }) => cards[0].heading === "Schnellerfassung").cards;
+  assert.deepEqual(quickLog.slice(1).map(({ entity }) => entity), ["button.routine"]);
+  assert.deepEqual(quickLog[1].visibility, [
+    { condition: "state", entity: "button.routine", state_not: "unavailable" },
+  ]);
+  const manual = dog.sections.find(({ cards }) => cards[0].heading === "Freie Erfassung").cards;
+  assert.deepEqual(manual[1].tap_action, {
+    action: "fire-dom-event", einvault_activity: { deviceId: "dog", language: "de" },
+  });
+  assert.equal(manual[2].tap_action.target.entity_id, "button.sync");
+  assert(!cards(bird).some((card) => card.entity === "button.sync"));
+
+  let opened;
+  window.addEventListener("show-dialog", (event) => { opened = event.detail; }, { once: true });
+  window.dispatchEvent(new CustomEvent("ll-custom", { detail: manual[1].tap_action }));
+  assert.equal(opened.dialogTag, "einvault-activity-dialog");
+  assert.deepEqual(opened.dialogParams, { deviceId: "dog", language: "de" });
+});
+
+test("manual dashboards can add a self-updating quick-log section for one pet", async () => {
+  const registered = window.customStrategies.find(({ strategyType }) => strategyType === "section");
+  assert.equal(registered.type, "einvault-quick-logs");
+  const stub = QuickLogs.getStubConfig();
+  const editor = QuickLogs.getConfigElement();
+  editor.setConfig(stub);
+  editor.hass = hass;
+  editor.connectedCallback();
+  assert.deepEqual(editor.child.schema[0].selector.select.options.map(({ value }) => value), ["dog", "bird"]);
+  const preview = await QuickLogs.generate(stub, hass);
+  assert.match(preview.cards[1].content, /Wähle ein EinVault-Tier/);
+
+  const config = { ...stub, device_id: "dog", language: "en" };
+  const original = await QuickLogs.generate(config, hass);
+  assert.equal(original.cards[0].heading, "Quick log");
+  assert.deepEqual(original.cards.slice(1).map(({ entity }) => entity), ["button.routine"]);
+  const updated = await QuickLogs.generate(config, {
+    ...hass,
+    callWS: async () => [
+      ...entries,
+      { device_id: "dog", platform: "einvault", unique_id: "entry-a:pet-1:quick_log:2", entity_id: "button.new" },
+      { device_id: "bird", platform: "einvault", unique_id: "entry-b:pet-1:quick_log:3", entity_id: "button.other_pet" },
+      { device_id: "dog", platform: "einvault", unique_id: "entry-a:pet-1:quick_log:4", entity_id: "button.inactive", disabled_by: "user" },
+    ],
+  });
+  assert.deepEqual(updated.cards.slice(1).map(({ entity }) => entity), ["button.routine", "button.new"]);
+  assert.deepEqual(QuickLogs.registryDependencies, ["devices", "entities"]);
+});
+
+test("the activity dialog offers species-specific fields and live custom activity names", () => {
+  const custom_activities = [{ id: "custom-1", name: "Suchspiel", has_duration: true }];
+  const medications = [{ id: "medicine-1", name: "Testmedikament" }];
+  const dog = activityChoices({ species: "dog", custom_activities, medications }, true);
+  const cat = activityChoices({ species: "cat", custom_activities }, false);
+  assert(dog.some(({ type }) => type === "bathroom"));
+  assert(!dog.some(({ type }) => type === "litter"));
+  assert.deepEqual(cat.find(({ type }) => type === "walk").subtypes, [{ value: "leash", label: "On leash" }]);
+  assert(dog.find(({ type }) => type === "walk").subtypes.some(({ value }) => value === "offleash"));
+  assert.deepEqual(dog.find(({ id }) => id === "custom-1"), {
+    value: "custom:custom-1", type: "other", label: "Suchspiel",
+    id: "custom-1", hasDuration: true, subtypes: [],
+  });
+  assert.deepEqual(dog.at(-1), {
+    value: "medication:medicine-1", label: "Medikament: Testmedikament",
+    medicationId: "medicine-1", subtypes: [],
+  });
+  assert(!cat.some(({ medicationId }) => medicationId));
 });
 
 test("all pets get separate views, with a weight fallback and no unsupported walk cards", async () => {

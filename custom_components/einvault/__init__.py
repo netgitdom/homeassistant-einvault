@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_TOKEN, CONF_URL, Platform
@@ -19,7 +20,7 @@ from .coordinator import (
     medication_dose_store,
 )
 from .history import EinVaultHistory, history_store
-from .services import async_setup_services
+from .services import async_setup_services, websocket_activity_options
 
 PLATFORMS = [Platform.SENSOR, Platform.TODO, Platform.BUTTON]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -29,16 +30,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register actions and offer the example dashboard in the frontend."""
     async_setup_services(hass)
     if "frontend" in hass.config.components:
-        url = "/einvault/dashboard.js"
+        websocket_api.async_register_command(hass, websocket_activity_options)
         await hass.http.async_register_static_paths(
             [
                 StaticPathConfig(
-                    url, str(Path(__file__).with_name("dashboard.js")), False
+                    f"/einvault/{filename}",
+                    str(Path(__file__).with_name(filename)),
+                    False,
                 )
+                for filename in ("dashboard.js", "activity-dialog.js")
             ]
         )
         integration = await async_get_integration(hass, DOMAIN)
-        add_extra_js_url(hass, f"{url}?v={integration.version}")
+        add_extra_js_url(hass, f"/einvault/dashboard.js?v={integration.version}")
     return True
 
 

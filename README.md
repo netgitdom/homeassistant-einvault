@@ -77,13 +77,23 @@ Interaktive Aufrufe erfordern in Home Assistant die Steuerberechtigung für die 
 2. Wähle unter **Pet** ein Tier oder **All pets**. Mit **All pets** erhält jedes Tier eine eigene Ansicht. Unter **Dashboard language** ist **German** vorausgewählt. Klicke auf **Next**.
 3. Vergib einen Titel, lege bei Bedarf die Sichtbarkeit in der Seitenleiste fest und klicke auf **Create**.
 
-Die Vorlage ist ab Home Assistant 2026.12 verfügbar. Lade die Home-Assistant-Seite nach Installation oder Update der Integration im Browser neu. Die Vorlage ordnet alle Entity- und Device-IDs automatisch zu. Sie zeigt Tageswerte samt Verlauf, Gewichtsverlauf, letzte Medikamentengaben, Erinnerungen und heutige Einträge. Schaltflächen erfassen Fütterungen, Leckerli, Spielen und die für das Tier verfügbaren EinVault-Aktionen und Quick Logs. Das neue Dashboard wird erst mit **Create** hinzugefügt.
+Die Vorlage ist ab Home Assistant 2026.12 verfügbar. Lade die Home-Assistant-Seite nach Installation oder Update der Integration im Browser neu. Die Vorlage ordnet alle Entity- und Device-IDs automatisch zu. Sie zeigt Tageswerte samt Verlauf, Gewichtsverlauf, letzte Medikamentengaben, Erinnerungen und heutige Einträge. Das neue Dashboard wird erst mit **Create** hinzugefügt.
 
 **Dashboard language** steuert die Beschriftung der Karten unabhängig von der Sprache der Home-Assistant-Oberfläche. Für die Bezeichnungen der Standardaktivitäten und ihrer Untertypen gilt die Integrationseinstellung **Activity language**.
 
+### Schnellerfassung und freie Erfassung
+
+**Schnellerfassung** zeigt die in EinVault eingerichteten und dem Tier zugeordneten Schnellaktionen (Quick Logs). Lege Namen, Schritte und Vorgaben direkt in EinVault fest. Eine eigene Aktivität erscheint hier als Button, sobald du sie in eine Schnellaktion aufnimmst.
+
+Öffne unter **Freie Erfassung** den Button **Aktivität erfassen**. Das Tier ist durch die aktuelle Dashboard-Ansicht vorgegeben. Wähle im Dialog eine Standardaktivität, eine eigene EinVault-Aktivität oder ein aktives Medikament. Dauer und Untertypen erscheinen, wenn EinVault sie für die gewählte Aktivität und Tierart unterstützt. Zeitpunkt und Notizen sind optional. Bei Medikamenten bestätigst du, dass du die Gabe bereits verabreicht hast. Der Dialog schließt sich nach bestätigtem Speichern.
+
+Mit **EinVault synchronisieren** unter **Freie Erfassung** liest du neue Schnellaktionen und eigene Aktivitäten sofort ein. Den gleichen Abruf findest du in **Settings > Devices & services > EinVault** beim EinVault-Instanzgerät unter **Controls > Sync now**.
+
+Für ein bestehendes Dashboard mit Sections-Layout kannst du die Schnellerfassung einzeln hinzufügen. Öffne **Edit dashboard**, füge eine Sektion hinzu und wähle **Automatic section > Community sections > EinVault Quick Logs**. Wähle unter **Pet** das zugehörige Tier. Die Sektion zeigt dessen Schnellaktionen als native Buttons und übernimmt neu synchronisierte Schnellaktionen automatisch.
+
 ### Weitere Vorlagen
 
-- **[Dashboard-YAML](examples/dashboard.yaml)**. Erstelle unter **Settings > Dashboards** ein eigenes Dashboard und füge das YAML über **Edit dashboard > Raw configuration editor** ein. Ersetze die Sensor- und To-do-Referenzen durch die Entity IDs deines Tiers. Die Entity IDs findest du unter **Settings > Devices & services > Entities**. Öffne unter **Settings > Devices & services > Devices** das gewünschte Tier und übernimm den Wert von **Diagnostic > Device ID** in die Felder `device_id` der Buttons. Für Tiere ohne Spaziergang-Sensoren kannst du die entsprechenden Karten und den Button entfernen.
+- **[Dashboard-YAML](examples/dashboard.yaml)**. Erstelle unter **Settings > Dashboards** ein eigenes Dashboard und füge das YAML über **Edit dashboard > Raw configuration editor** ein. Ersetze die Sensor- und To-do-Referenzen durch die Entity IDs deines Tiers. Die Entity IDs findest du unter **Settings > Devices & services > Entities**. Öffne unter **Settings > Devices & services > Devices** das gewünschte Tier und übernimm den Wert von **Diagnostic > Device ID**, wo `REPLACE_WITH_EINVAULT_DEVICE_ID` steht. Für Tiere ohne Spaziergang-Sensoren kannst du die entsprechenden Karten und den Button entfernen.
 - **[Skripte für Eingabemasken](examples/scripts.yaml)**. Füge die Skripte zu deiner Home-Assistant-Datei `scripts.yaml` hinzu und lade **Scripts** neu. Passe `pet_device_id`, `medication_sensor` und `activity_sensor` an. Für andere Tierarten prüfe auch die angebotenen Untertypen. **Leckerli**, **Spaziergang**, **Spielen**, **Medikament** und **Weitere Aktivität** öffnen das jeweilige Formular. **Run** speichert den Eintrag. Den nativen Skriptdialog schließt du mit **X**. Die Formulare für Medikamente und eigene Aktivitäten akzeptieren den genauen EinVault-Namen. Optional kannst du Namen als Auswahlwerte unter `fields.medication.selector.select.options` beziehungsweise `fields.activity.selector.select.options` hinterlegen. Bestätige die Gabe erst nach der Verabreichung.
 - **[Beispielautomatisierungen](examples/automations.yaml)**. Kopiere die gewünschten Einträge in deine Automationskonfiguration und ersetze die Geräte-, Entity- und Notify-IDs. Beim ZHA-Beispiel ermittelst du `device_id` und `command` über **Developer tools > Events**, indem du auf `zha_event` hörst und den Taster drückst. Die letzte Automation lauscht auf `einvault_example_walk_completed` mit `duration_minutes` in den Event-Daten. Dieses Ereignis lässt sich über **Developer tools > Events** oder aus einem Skript auslösen.
 
@@ -141,12 +151,13 @@ beide Werte in deine `.env` ein.
 
 Home Assistant lädt Änderungen am Python-Code nach einem Neustart.
 
-Die Mock-Tests lassen sich mit der Python- und Home-Assistant-Version des Entwicklungscontainers ausführen.
+Die Mock-Tests lassen sich in einem isolierten Home-Assistant-Container ausführen.
 
 ```sh
-docker compose --profile ha-dev exec -T -e PYTHONPATH=/config homeassistant python - < tests/test_einvault.py
-docker compose --profile ha-dev exec -T -e PYTHONPATH=/config homeassistant python - < tests/test_services.py
-docker compose --profile ha-dev exec -T -e PYTHONPATH=/config homeassistant python - < tests/test_history.py
+docker run --rm --network none --entrypoint python -e PYTHONPATH=/project \
+  -v "$PWD/custom_components:/project/custom_components:ro" \
+  -v "$PWD/tests:/project/tests:ro" \
+  ghcr.io/home-assistant/home-assistant:2026.12.2 -m unittest discover -s /project/tests
 ```
 
 Für die Veröffentlichung ist das Paketformat mit [hacs.json](hacs.json) vorbereitet. Das vorgesehene Repository ist `netgitdom/homeassistant-einvault`. Ein veröffentlichtes Repository kann unter **Settings > Marketplace > Custom repositories** hinzugefügt werden. Die GitHub-Validierung prüft Ruff, Mock-Tests, hassfest und die HACS-Paketstruktur.

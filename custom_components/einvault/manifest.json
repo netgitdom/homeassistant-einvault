@@ -1,7 +1,7 @@
 {
   "domain": "einvault",
   "name": "EinVault",
-  "after_dependencies": ["frontend", "http", "recorder"],
+  "after_dependencies": ["frontend", "http", "recorder", "websocket_api"],
   "categories": ["pets"],
   "codeowners": [],
   "config_flow": true,
@@ -9,5 +9,5 @@
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/netgitdom/homeassistant-einvault/issues",
-  "version": "0.1.17"
+  "version": "0.1.20"
 }

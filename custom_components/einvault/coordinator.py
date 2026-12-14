@@ -57,6 +57,7 @@ class CompanionData:
     supports_walks: bool
     values: dict[str, SensorValue]
     attributes: dict[str, SensorAttributes]
+    species: str = "other"
 
 
 @dataclass(slots=True)
@@ -209,7 +210,8 @@ class EinVaultCoordinator(DataUpdateCoordinator[EinVaultData]):
         for companion in companions:
             pet_id = companion["id"]
             pet_name = companion["name"]
-            supports_walks = companion["species"] in {"dog", "cat"}
+            species = companion["species"]
+            supports_walks = species in {"dog", "cat"}
             values, attributes = await self._async_activities(
                 pet_id, supports_walks, activity_names, now
             )
@@ -279,7 +281,9 @@ class EinVaultCoordinator(DataUpdateCoordinator[EinVaultData]):
                 for key in ("dose", "instructions"):
                     if detail := medication.get(key):
                         attributes["last_medication"][key] = detail
-            pets[pet_id] = CompanionData(pet_name, supports_walks, values, attributes)
+            pets[pet_id] = CompanionData(
+                pet_name, supports_walks, values, attributes, species
+            )
 
         if recent_doses != self._recent_doses:
             await self._dose_store.async_save(recent_doses)

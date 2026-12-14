@@ -27,11 +27,14 @@ views:
             entity: sensor.einvault_pet_weight
             name: Gewicht
             icon: mdi:scale
+      - strategy:
+          type: custom:einvault-quick-logs
+          device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
       - type: grid
         cards:
           - type: heading
-            heading: Schnellerfassung
-            icon: mdi:plus-circle-outline
+            heading: Freie Erfassung
+            icon: mdi:clipboard-edit-outline
           - type: button
             name: Gefüttert
             icon: mdi:food-drumstick
