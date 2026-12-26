@@ -159,6 +159,10 @@ class EinVaultCoordinator(DataUpdateCoordinator[EinVaultData]):
             if key.startswith(prefix)
         }
 
+    def invalidate_activity_backfill(self, pet_id: str) -> None:
+        """Search again for older last-activity values after a correction."""
+        self._activity_backfill.pop(pet_id, None)
+
     async def _async_update_data(self) -> EinVaultData:
         try:
             return await self._async_fetch_snapshot()

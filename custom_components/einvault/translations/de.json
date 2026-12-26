@@ -397,6 +397,72 @@
         }
       }
     },
+    "update_activity": {
+      "name": "Aktivität bearbeiten",
+      "description": "Ändert Notiz, Zeitpunkt oder Dauer einer vorhandenen EinVault-Aktivität.",
+      "fields": {
+        "device_id": {
+          "name": "Haustier",
+          "description": "Das EinVault-Tier, zu dem der Eintrag gehört."
+        },
+        "record_id": {
+          "name": "EinVault-Eintrags-ID",
+          "description": "Die genaue ID der Aktivität oder Gewichtsmessung aus EinVault."
+        },
+        "offset": {
+          "name": "Listenoffset",
+          "description": "Der Offset der EinVault-Listenseite, die den Eintrag enthält. Die erste Seite beginnt bei 0."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Der neue Zeitpunkt der Aktivität. Ohne Angabe bleibt der bisherige Zeitpunkt erhalten."
+        },
+        "notes": {
+          "name": "Notiz",
+          "description": "Die neue Notiz. Eine leere Notiz entfernt den bisherigen Text."
+        },
+        "duration_minutes": {
+          "name": "Dauer",
+          "description": "Die neue Dauer in ganzen Minuten. Verwende null in YAML, um sie zu entfernen."
+        }
+      }
+    },
+    "delete_activity": {
+      "name": "Aktivität löschen",
+      "description": "Löscht eine einzelne Aktivität endgültig aus EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Haustier",
+          "description": "Das EinVault-Tier, zu dem der Eintrag gehört."
+        },
+        "record_id": {
+          "name": "EinVault-Eintrags-ID",
+          "description": "Die genaue ID der Aktivität oder Gewichtsmessung aus EinVault."
+        },
+        "offset": {
+          "name": "Listenoffset",
+          "description": "Der Offset der EinVault-Listenseite, die den Eintrag enthält. Die erste Seite beginnt bei 0."
+        }
+      }
+    },
+    "delete_weight": {
+      "name": "Gewichtsmessung löschen",
+      "description": "Löscht eine einzelne Gewichtsmessung endgültig aus EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Haustier",
+          "description": "Das EinVault-Tier, zu dem der Eintrag gehört."
+        },
+        "record_id": {
+          "name": "EinVault-Eintrags-ID",
+          "description": "Die genaue ID der Aktivität oder Gewichtsmessung aus EinVault."
+        },
+        "offset": {
+          "name": "Listenoffset",
+          "description": "Der Offset der EinVault-Listenseite, die den Eintrag enthält. Die erste Seite beginnt bei 0."
+        }
+      }
+    },
     "refresh": {
       "name": "EinVault aktualisieren",
       "description": "Fordert eine Aktualisierung der gewählten EinVault-Instanz an.",
@@ -414,6 +480,21 @@
     "write_in_progress": {"message": "Diese EinVault-Aktion läuft bereits."},
     "reminder_completion_only": {"message": "Hier kannst du die Erinnerung als erledigt markieren. Inhalt und Fälligkeit änderst du in EinVault."},
     "history_disabled": {"message": "Aktiviere zuerst die Historien-Synchronisierung in den Optionen dieser EinVault-Instanz."},
+    "correction_unavailable": {
+      "message": "Diese EinVault-Instanz stellt den benötigten API-Endpunkt für die Korrektur nicht bereit."
+    },
+    "correction_record_missing": {
+      "message": "Der Eintrag steht nicht mehr auf dieser Listenseite des ausgewählten Tiers. Lade die Liste neu und prüfe den Eintrag."
+    },
+    "correction_read_failed": {
+      "message": "Die Einträge oder verfügbaren Aktionen konnten nicht aus EinVault geladen werden."
+    },
+    "correction_forbidden": {
+      "message": "Dafür ist ein EinVault-Token mit Vollzugriff eines Mitglieds oder Administrators erforderlich."
+    },
+    "no_correction_fields": {
+      "message": "Gib einen neuen Zeitpunkt, eine Notiz oder eine Dauer an."
+    },
     "ambiguous_timestamp": {
       "message": "Diese lokale Uhrzeit ist wegen der Zeitumstellung mehrdeutig oder ungültig. Gib einen ISO-Zeitstempel mit explizitem UTC-Offset ein."
     },

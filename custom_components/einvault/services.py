@@ -6,7 +6,7 @@ from asyncio import CancelledError
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from time import monotonic
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -34,7 +34,7 @@ from homeassistant.helpers import service
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.util import dt as dt_util
 
-from .api import EinVaultApiError, JsonRecord
+from .api import MAX_OFFSET, EinVaultApiError, JsonRecord
 from .const import DOMAIN
 from .coordinator import CompanionData, EinVaultCoordinator
 from .history import HISTORY_CATEGORIES
@@ -72,6 +72,28 @@ _TIMED = {
     vol.Optional("notes"): _TEXT,
 }
 _SUBTYPES = vol.All(cv.ensure_list, [cv.string], vol.Length(max=10))
+_CORRECTION_PAGE_SIZE = 20
+_RECORD_OFFSET = vol.All(cv.positive_int, vol.Range(max=MAX_OFFSET))
+_RECORD_ID = vol.Match(r"[A-Za-z0-9_-]{1,128}\Z")
+_CORRECTION_TARGET = {
+    vol.Required(CONF_DEVICE_ID): cv.string,
+    vol.Required("record_id"): _RECORD_ID,
+    vol.Optional("offset", default=0): _RECORD_OFFSET,
+}
+_CORRECTION_SCHEMAS = {
+    "update_activity": vol.Schema(
+        {
+            **_CORRECTION_TARGET,
+            vol.Optional("timestamp"): cv.datetime,
+            vol.Optional("notes"): vol.Any(None, _TEXT),
+            vol.Optional("duration_minutes"): vol.Any(
+                None, vol.All(vol.Coerce(float), vol.Range(min=1, max=480))
+            ),
+        }
+    ),
+    "delete_activity": vol.Schema(_CORRECTION_TARGET),
+    "delete_weight": vol.Schema(_CORRECTION_TARGET),
+}
 _WALK = {
     **_TIMED,
     vol.Optional("duration_minutes"): vol.All(
@@ -135,6 +157,9 @@ _CONTROL_ENTITY = {
     "log_health_event": ("sensor", "profile"),
     "log_medication": ("sensor", "last_medication"),
     "complete_reminder": ("todo", "reminders"),
+    "update_activity": ("sensor", "last_activity"),
+    "delete_activity": ("sensor", "last_activity"),
+    "delete_weight": ("sensor", "weight"),
 }
 _REMINDER_RETRY_WINDOW = 60
 
@@ -225,6 +250,209 @@ def _timestamp(hass: HomeAssistant, value: datetime) -> str:
             raise _validation_error("ambiguous_timestamp")
         value = local
     return value.astimezone(UTC).isoformat()
+
+
+def _raise_api_error(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    err: EinVaultApiError,
+    *,
+    read: bool = False,
+) -> NoReturn:
+    if err.status == 401:
+        entry.async_start_reauth(hass)
+        raise _validation_error("invalid_token") from None
+    if (
+        err.status is None
+        or err.status < 400
+        or err.status >= 500
+        or err.code == "idempotencyInFlight"
+    ):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="correction_read_failed" if read else "write_unconfirmed",
+        ) from None
+    if err.status == 429:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="rate_limited"
+        ) from None
+    code = (
+        err.code
+        if err.code and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]{0,63}", err.code)
+        else str(err.status)
+    )
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="write_rejected",
+        translation_placeholders={"code": code},
+    ) from None
+
+
+def _raise_correction_error(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    err: EinVaultApiError,
+    *,
+    read: bool = False,
+) -> NoReturn:
+    if err.status == 403:
+        raise _validation_error("correction_forbidden") from None
+    _raise_api_error(hass, entry, err, read=read)
+
+
+async def _async_correction_page(
+    coordinator: EinVaultCoordinator, pet_id: str, kind: str, offset: int
+) -> tuple[list[JsonRecord], int | None]:
+    path, key = ("logs", "events") if kind == "activity" else ("weight", "entries")
+    rows, has_more = await coordinator.client.async_get_page(
+        path, key, offset, limit=_CORRECTION_PAGE_SIZE, companionId=pet_id
+    )
+    next_offset = offset + len(rows)
+    return (
+        [row for row in rows if row.get("companionId") == pet_id],
+        next_offset if has_more and next_offset <= MAX_OFFSET else None,
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "einvault/correction_records",
+        vol.Required(CONF_DEVICE_ID): cv.string,
+        vol.Required("kind"): vol.In(("activity", "weight")),
+        vol.Optional("offset", default=0): _RECORD_OFFSET,
+    }
+)
+@websocket_api.async_response
+async def websocket_correction_records(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return one live page of correction candidates for this companion."""
+    device, entry = service.async_get_device_and_config_entry(
+        hass, DOMAIN, msg[CONF_DEVICE_ID]
+    )
+    pet_id = _companion_id(device, entry)
+    kind = msg["kind"]
+    action = "delete_activity" if kind == "activity" else "delete_weight"
+    platform, key = _CONTROL_ENTITY[action]
+    await _async_check_control(
+        hass, connection.context(msg), platform, f"{entry.entry_id}:{pet_id}:{key}"
+    )
+    coordinator: EinVaultCoordinator = entry.runtime_data
+    if (pet := coordinator.data.companions.get(pet_id)) is None:
+        raise _validation_error("unknown_pet")
+    try:
+        supported = await coordinator.client.async_correction_operations()
+        operations = sorted(
+            supported
+            & (
+                {"update_activity", "delete_activity"}
+                if kind == "activity"
+                else {"delete_weight"}
+            )
+        )
+        rows, next_offset = (
+            await _async_correction_page(coordinator, pet_id, kind, msg["offset"])
+            if operations
+            else ([], None)
+        )
+    except EinVaultApiError as err:
+        _raise_correction_error(hass, entry, err, read=True)
+    zone = dt_util.get_time_zone(hass.config.time_zone) or UTC
+    records = []
+    for row in rows:
+        at = row["loggedAt" if kind == "activity" else "recordedAt"]
+        when = cv.datetime(at).astimezone(zone)
+        record = {"id": row["id"], "time": when.isoformat(), "notes": row.get("notes")}
+        if kind == "activity":
+            custom = coordinator.data.custom_activities.get(
+                row.get("customActivityId"), {}
+            )
+            record.update(
+                type=row["type"],
+                name=custom.get("name"),
+                subtypes=row.get("subtypes") or [],
+                duration_minutes=row.get("durationMinutes"),
+                has_duration=bool(
+                    custom.get("has_duration")
+                    or row["type"] in {"walk", "play", "grooming"}
+                    or row.get("durationMinutes") is not None
+                ),
+            )
+        else:
+            record.update(weight=row["weight"], unit=row["unit"])
+        records.append(record)
+    connection.send_result(
+        msg["id"],
+        {
+            "name": device.name_by_user or pet.name,
+            "records": records,
+            "operations": operations,
+            "next_offset": next_offset,
+        },
+    )
+
+
+async def _async_correct_record(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    pet_id: str,
+    action: str,
+    data: Mapping[str, Any],
+) -> None:
+    coordinator: EinVaultCoordinator = entry.runtime_data
+    if pet_id not in coordinator.data.companions:
+        raise _validation_error("unknown_pet")
+    kind = "weight" if action == "delete_weight" else "activity"
+    record_id = data["record_id"]
+    body = None
+    if action == "update_activity":
+        body = {
+            api_key: data[key]
+            for key, api_key in (
+                ("notes", "notes"),
+                ("duration_minutes", "durationMinutes"),
+            )
+            if key in data
+        }
+        if "timestamp" in data:
+            body["loggedAt"] = _timestamp(hass, data["timestamp"])
+        if (duration := data.get("duration_minutes")) is not None:
+            if not float(duration).is_integer():
+                raise _validation_error("invalid_duration")
+            body["durationMinutes"] = int(duration)
+        if not body:
+            raise _validation_error("no_correction_fields")
+    try:
+        if action not in await coordinator.client.async_correction_operations():
+            raise _validation_error("correction_unavailable")
+        rows, _ = await _async_correction_page(
+            coordinator, pet_id, kind, data["offset"]
+        )
+        if not any(row["id"] == record_id for row in rows):
+            raise _validation_error("correction_record_missing")
+    except EinVaultApiError as err:
+        _raise_correction_error(hass, entry, err, read=True)
+    endpoint = "weight" if kind == "weight" else "logs"
+    refresh = True
+    try:
+        await coordinator.client.async_correct_record(
+            f"{endpoint}/{quote(record_id, safe='')}", body
+        )
+    except EinVaultApiError as err:
+        # A write may have succeeded. Refresh the read side, never repeat it.
+        refresh = err.status is None or err.status == 404 or err.status >= 500
+        if err.status == 404:
+            raise _validation_error("correction_record_missing") from None
+        _raise_correction_error(hass, entry, err)
+    finally:
+        if refresh:
+            if kind == "activity":
+                coordinator.invalidate_activity_backfill(pet_id)
+            entry.async_create_background_task(
+                hass,
+                coordinator.async_request_refresh(),
+                f"{DOMAIN} refresh after correction",
+            )
 
 
 def _payload(
@@ -401,27 +629,7 @@ async def async_write_action(
                 )
             else:
                 retries.pop(endpoint)
-        if err.status == 401:
-            entry.async_start_reauth(hass)
-            raise _validation_error("invalid_token") from None
-        if ambiguous:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="write_unconfirmed"
-            ) from None
-        if err.status == 429:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="rate_limited"
-            ) from None
-        code = (
-            err.code
-            if err.code and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9]{0,63}", err.code)
-            else str(err.status)
-        )
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="write_rejected",
-            translation_placeholders={"code": code},
-        ) from None
+        _raise_api_error(hass, entry, err)
 
     if tracked_reminder and retries.get(endpoint, (None, 0))[0] == idempotency_key:
         retries.pop(endpoint)
@@ -459,7 +667,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await _async_check_control(
             hass, call.context, platform, f"{entry.entry_id}:{pet_id}:{key}"
         )
-        await async_write_action(hass, entry, pet_id, call.service, call.data)
+        if call.service in _CORRECTION_SCHEMAS:
+            await _async_correct_record(hass, entry, pet_id, call.service, call.data)
+        else:
+            await async_write_action(hass, entry, pet_id, call.service, call.data)
 
     async def async_get_history(call: ServiceCall) -> ServiceResponse:
         entry = service.async_get_config_entry(
@@ -514,7 +725,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
         return response
 
-    for action, schema in ACTION_SCHEMAS.items():
+    for action, schema in (ACTION_SCHEMAS | _CORRECTION_SCHEMAS).items():
         hass.services.async_register(DOMAIN, action, async_handle, schema=schema)
     service.async_register_admin_service(
         hass,

@@ -89,7 +89,18 @@ Die Vorlage ist ab Home Assistant 2026.12 verfügbar. Lade die Home-Assistant-Se
 
 Mit **EinVault synchronisieren** unter **Freie Erfassung** liest du neue Schnellaktionen und eigene Aktivitäten sofort ein. Den gleichen Abruf findest du in **Settings > Devices & services > EinVault** beim EinVault-Instanzgerät unter **Controls > Sync now**.
 
+Im erzeugten Dashboard kannst du unter **Freie Erfassung > Gewicht erfassen** eine neue Messung für das ausgewählte Tier speichern. Gib das Gewicht und die Einheit ein. Zeitpunkt und Notiz sind optional.
+
 Für ein bestehendes Dashboard mit Sections-Layout kannst du die Schnellerfassung einzeln hinzufügen. Öffne **Edit dashboard**, füge eine Sektion hinzu und wähle **Automatic section > Community sections > EinVault Quick Logs**. Wähle unter **Pet** das zugehörige Tier. Die Sektion zeigt dessen Schnellaktionen als native Buttons und übernimmt neu synchronisierte Schnellaktionen automatisch.
+
+### Einträge korrigieren
+
+Im erzeugten Dashboard öffnest du unter **Einträge korrigieren** den passenden Dialog für Aktivitäten oder Gewichtsmessungen. In einem bestehenden Sections-Dashboard kannst du unter **Edit dashboard > Automatic section > Community sections** die Sektion **EinVault Corrections** hinzufügen und unter **Pet** das Tier wählen. Die Sektion ist auch in der YAML-Vorlage enthalten.
+
+- **Aktivitäten korrigieren** benötigt EinVault 1.19 oder neuer. Wähle den Eintrag anhand von Zeitpunkt, Aktivität und Notiz. Du kannst Notiz, Dauer und Zeitpunkt bearbeiten oder den einzelnen Eintrag nach Bestätigung löschen. Über **Ältere Einträge** erreichst du frühere Aktivitäten.
+- **Gewichtsmessung löschen** benötigt EinVault 1.18 oder neuer. Wähle die Messung anhand von Datum und Gewicht und bestätige das Löschen. Bei Bedarf erfasst du den Ersatz anschließend über **Freie Erfassung > Gewicht erfassen** oder die Action **Log weight**. Der aktuelle Gewichtssensor wird aktualisiert. Der importierte Gewichtsverlauf wird beim nächsten vollständigen Archivabgleich neu berechnet.
+
+Die Bearer-API prüft den Vollzugriff eines EinVault-Mitglieds oder Administrators. Home Assistant prüft die Steuerberechtigung für die passende Entität des Tiers. Die Actions `einvault.update_activity`, `einvault.delete_activity` und `einvault.delete_weight` verwenden dieselbe Prüfung. Gib dort `device_id`, die exakte `record_id` und bei älteren Einträgen den `offset` der passenden API-Listenseite an. Heruntergeladene Listen können sich durch neue Einträge verschieben. Wähle den Eintrag in diesem Fall erneut aus.
 
 ### Weitere Vorlagen
 

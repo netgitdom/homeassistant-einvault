@@ -15,6 +15,7 @@ const { activityChoices } = await import("../custom_components/einvault/activity
 
 const Strategy = elements.get("ll-strategy-dashboard-einvault");
 const QuickLogs = elements.get("ll-strategy-section-einvault-quick-logs");
+const Corrections = elements.get("ll-strategy-section-einvault-corrections");
 const devices = {
   dog: { id: "dog", identifiers: [["einvault", "entry-a:pet-1"]], name: "Dog" },
   bird: { id: "bird", identifiers: [["einvault", "entry-b:pet-1"]], name: "Bird", name_by_user: "Kiwi" },
@@ -94,7 +95,7 @@ test("quick logging contains only EinVault Quick Logs and free logging opens a d
   assert.deepEqual(manual[1].tap_action, {
     action: "fire-dom-event", einvault_activity: { deviceId: "dog", language: "de" },
   });
-  assert.equal(manual[2].tap_action.target.entity_id, "button.sync");
+  assert.equal(manual.find(card => card.name === "EinVault synchronisieren").tap_action.target.entity_id, "button.sync");
   assert(!cards(bird).some((card) => card.entity === "button.sync"));
 
   let opened;
@@ -102,6 +103,17 @@ test("quick logging contains only EinVault Quick Logs and free logging opens a d
   window.dispatchEvent(new CustomEvent("ll-custom", { detail: manual[1].tap_action }));
   assert.equal(opened.dialogTag, "einvault-activity-dialog");
   assert.deepEqual(opened.dialogParams, { deviceId: "dog", language: "de" });
+});
+
+test("the onboarded dashboard opens weight logging for the selected pet", async () => {
+  const { views } = await Strategy.generate({ device_id: "bird", language: "en" }, hass);
+  const manual = views[0].sections.find(({ cards }) => cards[0].heading === "Manual logging");
+  const weighIn = manual.cards.find(card => card.name === "Log weight");
+  let opened;
+  window.addEventListener("show-dialog", (event) => { opened = event.detail; }, { once: true });
+  window.dispatchEvent(new CustomEvent("ll-custom", { detail: weighIn.tap_action }));
+  assert.equal(opened.dialogTag, "einvault-activity-dialog");
+  assert.deepEqual(opened.dialogParams, { deviceId: "bird", language: "en", kind: "weight" });
 });
 
 test("manual dashboards can add a self-updating quick-log section for one pet", async () => {
@@ -151,6 +163,22 @@ test("the activity dialog offers species-specific fields and live custom activit
     medicationId: "medicine-1", subtypes: [],
   });
   assert(!cat.some(({ medicationId }) => medicationId));
+});
+
+test("the dashboard and standalone section open corrections for the selected pet", async () => {
+  const { views } = await Strategy.generate({ device_id: "dog" }, hass);
+  const generated = views[0].sections.find(({ cards }) => cards[0].heading === "Einträge korrigieren");
+  const config = { ...Corrections.getStubConfig(), device_id: "dog" };
+  assert.deepEqual(await Corrections.generate(config, hass), generated);
+  const [activity, weight] = generated.cards.slice(1);
+  assert.equal(activity.tap_action.einvault_correction.kind, "activity");
+  assert.equal(weight.tap_action.einvault_correction.kind, "weight");
+
+  let opened;
+  window.addEventListener("show-dialog", (event) => { opened = event.detail; }, { once: true });
+  window.dispatchEvent(new CustomEvent("ll-custom", { detail: weight.tap_action }));
+  assert.equal(opened.dialogTag, "einvault-correction-dialog");
+  assert.deepEqual(opened.dialogParams, { deviceId: "dog", language: "de", kind: "weight" });
 });
 
 test("all pets get separate views, with a weight fallback and no unsupported walk cards", async () => {

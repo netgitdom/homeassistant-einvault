@@ -131,6 +131,76 @@ class ServiceTests(IsolatedAsyncioTestCase):
                 await self._call(action, **{field: "different-pet"})
         self.coordinator.client.async_post.assert_not_awaited()
 
+    async def test_corrections_validate_the_target_and_only_send_changed_fields(
+        self,
+    ) -> None:
+        """Validate live ownership and preserve nullable partial update semantics."""
+        client = self.coordinator.client
+        client.async_correction_operations = AsyncMock(
+            return_value={
+                "update_activity",
+                "delete_activity",
+                "delete_weight",
+            }
+        )
+        client.async_get_page = AsyncMock(
+            return_value=([{"id": "entry", "companionId": "pet"}], False)
+        )
+        client.async_correct_record = AsyncMock()
+        await self._call(
+            "update_activity",
+            record_id="entry",
+            offset=20,
+            notes=None,
+            timestamp="2026-12-09 19:30:00",
+            duration_minutes=None,
+        )
+        client.async_get_page.assert_awaited_once_with(
+            "logs", "events", 20, limit=20, companionId="pet"
+        )
+        client.async_correct_record.assert_awaited_once_with(
+            "logs/entry",
+            {
+                "notes": None,
+                "durationMinutes": None,
+                "loggedAt": "2026-12-09T18:30:00+00:00",
+            },
+        )
+        self.coordinator.invalidate_activity_backfill.assert_called_once_with("pet")
+
+        client.async_correct_record.reset_mock()
+        client.async_get_page.return_value = (
+            [{"id": "entry", "companionId": "other"}],
+            False,
+        )
+        with self.assertRaises(ServiceValidationError) as error:
+            await self._call("delete_activity", record_id="entry")
+        self.assertEqual(error.exception.translation_key, "correction_record_missing")
+        client.async_correct_record.assert_not_awaited()
+
+        client.async_get_page.return_value = (
+            [{"id": "entry", "companionId": "pet"}],
+            False,
+        )
+        client.async_correct_record.side_effect = EinVaultApiError("Connection lost")
+        with self.assertRaises(HomeAssistantError) as error:
+            await self._call("delete_weight", record_id="entry")
+        self.assertEqual(error.exception.translation_key, "write_unconfirmed")
+        client.async_correct_record.assert_awaited_once_with("weight/entry", None)
+        self.assertEqual(self.entry.async_create_background_task.call_count, 2)
+
+    async def test_unsupported_correction_makes_no_write(self) -> None:
+        """Fail before looking up an entry if the instance has no correction method."""
+        client = self.coordinator.client
+        client.async_correction_operations = AsyncMock(return_value={"delete_weight"})
+        client.async_get_page = AsyncMock()
+        client.async_correct_record = AsyncMock()
+        with self.assertRaises(ServiceValidationError) as error:
+            await self._call("delete_activity", record_id="entry")
+        self.assertEqual(error.exception.translation_key, "correction_unavailable")
+        client.async_get_page.assert_not_awaited()
+        client.async_correct_record.assert_not_awaited()
+
     async def test_reminder_uses_empty_body(self) -> None:
         """Complete the selected reminder with its keyed, bodyless POST."""
         await self._call(
