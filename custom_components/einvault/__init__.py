@@ -20,7 +20,11 @@ from .coordinator import (
     medication_dose_store,
 )
 from .history import EinVaultHistory, history_store
-from .services import async_setup_services, websocket_activity_options
+from .services import (
+    async_setup_services,
+    websocket_activity_options,
+    websocket_correction_records,
+)
 
 PLATFORMS = [Platform.SENSOR, Platform.TODO, Platform.BUTTON]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -31,6 +35,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     if "frontend" in hass.config.components:
         websocket_api.async_register_command(hass, websocket_activity_options)
+        websocket_api.async_register_command(hass, websocket_correction_records)
         await hass.http.async_register_static_paths(
             [
                 StaticPathConfig(

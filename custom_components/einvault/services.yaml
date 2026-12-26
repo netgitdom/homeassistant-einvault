@@ -125,6 +125,34 @@ complete_reminder:
       selector:
         text:
     idempotency_key: *idempotency
+update_activity:
+  fields:
+    device_id: *pet
+    record_id: &correction_record
+      required: true
+      selector:
+        text:
+    offset: &correction_offset
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 1
+          mode: box
+    timestamp: *timestamp
+    notes: *notes
+    duration_minutes: *duration
+delete_activity:
+  fields:
+    device_id: *pet
+    record_id: *correction_record
+    offset: *correction_offset
+delete_weight:
+  fields:
+    device_id: *pet
+    record_id: *correction_record
+    offset: *correction_offset
 refresh:
   fields:
     config_entry_id:

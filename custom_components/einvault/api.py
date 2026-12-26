@@ -2,12 +2,20 @@
 
 import asyncio
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
 from time import monotonic
 from typing import Any
 
-from aiohttp import ClientError, ClientSession, ClientTimeout
+from aiohttp import (
+    ClientError,
+    ClientOSError,
+    ClientRequest,
+    ClientResponse,
+    ClientSession,
+    ClientTimeout,
+    ServerDisconnectedError,
+)
 
 type JsonRecord = dict[str, Any]
 
@@ -15,6 +23,7 @@ PAGE_SIZE = 200
 MAX_OFFSET = 100_000
 TIMEOUT = ClientTimeout(total=10)
 RATE_WINDOW = 60
+_CAPABILITY_TTL = 300
 # EinVault defaults to 30 requests per minute and IP. Leave room for setup.
 REQUESTS_PER_WINDOW = 28
 
@@ -31,6 +40,17 @@ class EinVaultApiError(Exception):
         self.code = code
 
 
+async def _no_delete_retry(
+    request: ClientRequest,
+    handler: Callable[[ClientRequest], Awaitable[ClientResponse]],
+) -> ClientResponse:
+    """Report a lost DELETE response before aiohttp's connection retry."""
+    try:
+        return await handler(request)
+    except ClientOSError, ServerDisconnectedError:
+        raise EinVaultApiError("EinVault deletion could not be confirmed") from None
+
+
 class EinVaultClient:
     """Use the shared Home Assistant session for API requests."""
 
@@ -44,6 +64,7 @@ class EinVaultClient:
         }
         self._request_times: deque[float] = deque(maxlen=REQUESTS_PER_WINDOW)
         self._rate_lock = asyncio.Lock()
+        self._correction_operations: tuple[float, frozenset[str]] | None = None
 
     async def _async_request(
         self,
@@ -76,6 +97,7 @@ class EinVaultClient:
                 json=body,
                 timeout=TIMEOUT,
                 allow_redirects=False,
+                **({"middlewares": (_no_delete_retry,)} if method == "DELETE" else {}),
             ) as response:
                 if response.status != expected_status:
                     code = None
@@ -88,7 +110,7 @@ class EinVaultClient:
                         response.status,
                         code if isinstance(code, str) else None,
                     )
-                if method == "POST" and not return_response:
+                if expected_status == 204 or (method == "POST" and not return_response):
                     return {}
                 payload = await response.json()
         except ClientError, TimeoutError, ValueError:
@@ -100,6 +122,40 @@ class EinVaultClient:
 
     async def _async_get(self, endpoint: str, **params: str | int) -> JsonRecord:
         return await self._async_request("GET", endpoint, 200, params=params)
+
+    async def async_correction_operations(self) -> frozenset[str]:
+        """Discover the correction methods advertised by this instance."""
+        cached = self._correction_operations
+        if cached is not None and monotonic() < cached[0]:
+            return cached[1]
+        try:
+            paths = (await self._async_get("openapi.json")).get("paths")
+        except EinVaultApiError as err:
+            if err.status != 404:
+                raise
+            paths = {}
+        if not isinstance(paths, dict):
+            raise EinVaultApiError("Invalid EinVault OpenAPI paths")
+        supported = frozenset(
+            action
+            for action, path, method in (
+                ("update_activity", "/api/logs/{id}", "patch"),
+                ("delete_activity", "/api/logs/{id}", "delete"),
+                ("delete_weight", "/api/weight/{id}", "delete"),
+            )
+            if isinstance(paths.get(path), dict) and method in paths[path]
+        )
+        self._correction_operations = (monotonic() + _CAPABILITY_TTL, supported)
+        return supported
+
+    async def async_correct_record(
+        self, endpoint: str, body: JsonRecord | None
+    ) -> None:
+        """Apply one correction without resending the request on failure."""
+        if body is None:
+            await self._async_request("DELETE", endpoint, 204)
+        else:
+            await self._async_request("PATCH", endpoint, 200, body=body)
 
     async def async_post(
         self,
@@ -138,11 +194,20 @@ class EinVaultClient:
         return await self._async_get(endpoint, **params)
 
     async def async_get_page(
-        self, endpoint: str, key: str, offset: int, **params: str | int
+        self,
+        endpoint: str,
+        key: str,
+        offset: int,
+        *,
+        limit: int | None = None,
+        **params: str | int,
     ) -> tuple[list[JsonRecord], bool]:
         """Read and validate a page of a documented collection."""
         payload = await self._async_get(
-            endpoint, limit=PAGE_SIZE, offset=offset, **params
+            endpoint,
+            limit=PAGE_SIZE if limit is None else limit,
+            offset=offset,
+            **params,
         )
         rows = self._records(payload, key)
         if payload.get("hasMore") is False:

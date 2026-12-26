@@ -2,16 +2,16 @@
 const language = (code) => (de, en) => code.startsWith("de") ? de : en;
 const petName = (device) => device.name_by_user || device.name;
 const isPetIdentifier = ([domain, id]) => domain === "einvault" && id.includes(":");
-const activityDialogTag = "einvault-activity-dialog";
 
 window.addEventListener("ll-custom", (event) => {
-  const params = event.detail?.einvault_activity;
+  const correction = event.detail?.einvault_correction;
+  const params = correction || event.detail?.einvault_activity;
   if (!params?.deviceId) return;
   event.composedPath()[0].dispatchEvent(new CustomEvent("show-dialog", {
     bubbles: true,
     composed: true,
     detail: {
-      dialogTag: activityDialogTag,
+      dialogTag: correction ? "einvault-correction-dialog" : "einvault-activity-dialog",
       dialogParams: params,
       dialogImport: () => {
         const url = new URL("activity-dialog.js", import.meta.url);
@@ -131,6 +131,23 @@ function quickLogSection(device, entries, t) {
   }]);
 }
 
+function correctionSection(device, dashboardLanguage) {
+  const t = language(dashboardLanguage);
+  const cards = device && !device.disabled_by && device.identifiers.some(isPetIdentifier)
+    ? [
+      ["activity", t("Aktivitäten korrigieren", "Correct activities"), "mdi:clipboard-edit-outline"],
+      ["weight", t("Gewichtsmessung löschen", "Delete a weigh-in"), "mdi:scale"],
+    ].map(([kind, name, icon]) => entityButton(null, {
+      action: "fire-dom-event",
+      einvault_correction: { deviceId: device.id, language: dashboardLanguage, kind },
+    }, { name, icon, grid_options: { columns: 6, rows: 2 } }))
+    : [{ type: "markdown", content: t(
+      "Wähle ein EinVault-Tier in den Sektionseinstellungen.",
+      "Select an EinVault pet in the section settings.",
+    ) }];
+  return section(t("Einträge korrigieren", "Correct entries"), "mdi:clipboard-edit-outline", cards);
+}
+
 function detailList(entity, title, attribute, details, empty, unavailable, footer = "") {
   return entity && {
     type: "markdown", entity_id: [entity], title,
@@ -198,6 +215,10 @@ function petView(device, entries, hass, dashboardLanguage) {
           action: "fire-dom-event",
           einvault_activity: { deviceId: device.id, language: dashboardLanguage },
         }, { name: t("Aktivität erfassen", "Log activity"), icon: "mdi:clipboard-edit-outline" }),
+        entityButton(null, {
+          action: "fire-dom-event",
+          einvault_activity: { deviceId: device.id, language: dashboardLanguage, kind: "weight" },
+        }, { name: t("Gewicht erfassen", "Log weight"), icon: "mdi:scale" }),
         syncButton && entityButton(syncButton, {
           action: "perform-action", perform_action: "button.press", target: { entity_id: syncButton },
         }, { name: t("EinVault synchronisieren", "Sync EinVault"), icon: "mdi:sync" }),
@@ -235,6 +256,7 @@ function petView(device, entries, hass, dashboardLanguage) {
         dailyHistory.length > 0 && { type: "history-graph",
           title: t("Tageswerte im Verlauf", "Daily values over time"), hours_to_show: 48, entities: dailyHistory },
       ]),
+      correctionSection(device, dashboardLanguage),
     ],
   };
 }
@@ -290,9 +312,23 @@ class EinVaultQuickLogsStrategy extends HTMLElement {
   }
 }
 
+class EinVaultCorrectionsStrategy extends HTMLElement {
+  static registryDependencies = ["devices"];
+  static getConfigElement = EinVaultQuickLogsStrategy.getConfigElement;
+
+  static getStubConfig() {
+    return { type: "custom:einvault-corrections" };
+  }
+
+  static async generate(config, hass) {
+    return correctionSection(hass.devices[config.device_id], config.language || "de");
+  }
+}
+
 customElements.define("einvault-dashboard-editor", EinVaultDashboardEditor);
 customElements.define("ll-strategy-dashboard-einvault", EinVaultDashboardStrategy);
 customElements.define("ll-strategy-section-einvault-quick-logs", EinVaultQuickLogsStrategy);
+customElements.define("ll-strategy-section-einvault-corrections", EinVaultCorrectionsStrategy);
 window.customStrategies ||= [];
 window.customStrategies.push(
   {
@@ -302,5 +338,9 @@ window.customStrategies.push(
   {
     type: "einvault-quick-logs", strategyType: "section", name: "EinVault Quick Logs",
     description: "Quick logs configured in EinVault for the selected pet.",
+  },
+  {
+    type: "einvault-corrections", strategyType: "section", name: "EinVault Corrections",
+    description: "Correct activities or delete weight entries for the selected pet.",
   },
 );

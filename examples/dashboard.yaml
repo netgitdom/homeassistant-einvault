@@ -30,6 +30,9 @@ views:
       - strategy:
           type: custom:einvault-quick-logs
           device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
+      - strategy:
+          type: custom:einvault-corrections
+          device_id: REPLACE_WITH_EINVAULT_DEVICE_ID
       - type: grid
         cards:
           - type: heading

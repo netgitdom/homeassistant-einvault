@@ -6,7 +6,8 @@ from unittest import IsolatedAsyncioTestCase, main
 from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
-from aiohttp import ClientSession
+from aiohttp import ClientSession, web
+from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -62,6 +63,46 @@ class EinVaultTests(IsolatedAsyncioTestCase):
             ]
         self.assertEqual([row["id"] for row in rows], ["first", "second"])
         self.assertEqual([call.kwargs["offset"] for call in get.call_args_list], [0, 1])
+
+    async def test_correction_capabilities_are_discovered_per_instance(self) -> None:
+        """Only enable methods advertised by the API, including weight-only support."""
+        with patch.object(
+            self.client,
+            "_async_get",
+            new_callable=AsyncMock,
+            return_value={"paths": {"/api/weight/{id}": {"delete": {}}}},
+        ) as get:
+            self.assertEqual(
+                await self.client.async_correction_operations(), {"delete_weight"}
+            )
+            self.assertEqual(
+                await self.client.async_correction_operations(), {"delete_weight"}
+            )
+        get.assert_awaited_once_with("openapi.json")
+
+    async def test_delete_handles_empty_response_without_retrying_lost_response(
+        self,
+    ) -> None:
+        """Exercise the HTTP client against a mock route that drops a response."""
+        requests = []
+
+        async def delete(request):
+            entry = request.match_info["entry"]
+            requests.append(entry)
+            if entry == "timeout":
+                request.transport.abort()
+            return web.Response(status=204)
+
+        app = web.Application()
+        app.router.add_delete("/api/weight/{entry}", delete)
+        async with TestServer(app) as server, ClientSession() as session:
+            client = EinVaultClient(
+                session, str(server.make_url("/")).rstrip("/"), "test-token"
+            )
+            await client.async_correct_record("weight/confirmed", None)
+            with self.assertRaises(EinVaultApiError):
+                await client.async_correct_record("weight/timeout", None)
+        self.assertEqual(requests, ["confirmed", "timeout"])
 
     async def test_sensor_snapshot(self) -> None:
         """Use local dates, omit missing durations, and normalize weight units."""

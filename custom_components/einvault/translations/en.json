@@ -397,6 +397,72 @@
         }
       }
     },
+    "update_activity": {
+      "name": "Update activity",
+      "description": "Change the note, time or duration of an existing EinVault activity.",
+      "fields": {
+        "device_id": {
+          "name": "Pet",
+          "description": "The EinVault pet that the entry belongs to."
+        },
+        "record_id": {
+          "name": "EinVault entry ID",
+          "description": "The exact activity or weight entry ID from EinVault."
+        },
+        "offset": {
+          "name": "List offset",
+          "description": "The offset of the EinVault list page containing the entry. The first page starts at 0."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "The new activity time. Leave it out to keep the current time."
+        },
+        "notes": {
+          "name": "Note",
+          "description": "The new note. An empty note clears it."
+        },
+        "duration_minutes": {
+          "name": "Duration",
+          "description": "The new duration in whole minutes. In YAML, use null to clear it."
+        }
+      }
+    },
+    "delete_activity": {
+      "name": "Delete activity",
+      "description": "Permanently remove a single activity from EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Pet",
+          "description": "The EinVault pet that the entry belongs to."
+        },
+        "record_id": {
+          "name": "EinVault entry ID",
+          "description": "The exact activity or weight entry ID from EinVault."
+        },
+        "offset": {
+          "name": "List offset",
+          "description": "The offset of the EinVault list page containing the entry. The first page starts at 0."
+        }
+      }
+    },
+    "delete_weight": {
+      "name": "Delete weigh-in",
+      "description": "Permanently remove a single weight entry from EinVault.",
+      "fields": {
+        "device_id": {
+          "name": "Pet",
+          "description": "The EinVault pet that the entry belongs to."
+        },
+        "record_id": {
+          "name": "EinVault entry ID",
+          "description": "The exact activity or weight entry ID from EinVault."
+        },
+        "offset": {
+          "name": "List offset",
+          "description": "The offset of the EinVault list page containing the entry. The first page starts at 0."
+        }
+      }
+    },
     "refresh": {
       "name": "Refresh EinVault",
       "description": "Request an update of the selected EinVault instance.",
@@ -414,6 +480,21 @@
     "write_in_progress": {"message": "This EinVault action is already running."},
     "reminder_completion_only": {"message": "Mark the reminder as completed here. Change its details or due date in EinVault."},
     "history_disabled": {"message": "Enable history synchronization in the options for this EinVault instance first."},
+    "correction_unavailable": {
+      "message": "This EinVault instance does not provide the requested correction endpoint."
+    },
+    "correction_record_missing": {
+      "message": "The entry is no longer on the selected pet's list page. Reload the list and check the entry."
+    },
+    "correction_read_failed": {
+      "message": "Could not load the entries or supported operations from EinVault."
+    },
+    "correction_forbidden": {
+      "message": "This operation requires a full-access EinVault token from a member or administrator."
+    },
+    "no_correction_fields": {
+      "message": "Provide a new time, note or duration."
+    },
     "ambiguous_timestamp": {
       "message": "This local time is ambiguous or invalid during a clock change. Use an ISO timestamp with an explicit UTC offset."
     },

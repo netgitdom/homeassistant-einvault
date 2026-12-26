@@ -52,17 +52,7 @@ export function activityChoices({ species, custom_activities, medications = [] }
   ];
 }
 
-class EinVaultActivityDialog extends HTMLElement {
-  #elements;
-  #session;
-  #choices = [];
-  #pending = false;
-  #lastAttempt;
-
-  constructor() {
-    super();
-    const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `
+const dialogStyle = `
       <style>
         dialog {
           width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
@@ -75,7 +65,10 @@ class EinVaultActivityDialog extends HTMLElement {
         #pet { margin: 4px 0 16px; color: var(--secondary-text-color); }
         form { display: grid; gap: 16px; }
         label { display: grid; gap: 6px; }
-        form[hidden], label[hidden], fieldset[hidden] { display: none; }
+        [hidden] { display: none !important; }
+        .pagination { display: flex; gap: 8px; }
+        #delete { color: var(--error-color); }
+        #record-detail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
         input:not([type="checkbox"]), select, textarea {
           font: inherit; color: var(--primary-text-color);
           background: var(--secondary-background-color);
@@ -95,12 +88,37 @@ class EinVaultActivityDialog extends HTMLElement {
         #message { margin-bottom: 12px; }
         #message[role="alert"] { color: var(--error-color); }
       </style>
+`;
+
+class EinVaultActivityDialog extends HTMLElement {
+  #elements;
+  #session;
+  #choices = [];
+  #pending = false;
+  #lastAttempt;
+
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      ${dialogStyle}
       <dialog aria-labelledby="heading">
         <h2 id="heading"></h2>
         <p id="pet"></p>
         <div id="message" hidden></div>
         <form id="activity-form">
-          <label><span id="activity-label"></span><select id="activity" required></select></label>
+          <label id="activity-field"><span id="activity-label"></span><select id="activity" required></select></label>
+          <label id="weight-field" hidden><span id="weight-label"></span>
+            <input id="weight" type="text" inputmode="decimal" pattern="[0-9]*[.,][0-9]+|[0-9]+" required disabled>
+          </label>
+          <label id="unit-field" hidden><span id="unit-label"></span>
+            <select id="unit" disabled>
+              <option value="kg">kg</option>
+              <option value="lbs">lb</option>
+              <option value="g">g</option>
+              <option value="oz">oz</option>
+            </select>
+          </label>
           <label id="duration-field" hidden><span id="duration-label"></span>
             <input id="duration" type="number" min="1" max="480" step="1"></label>
           <fieldset id="subtypes" hidden><legend id="subtypes-label"></legend><div id="choices"></div></fieldset>
@@ -141,8 +159,10 @@ class EinVaultActivityDialog extends HTMLElement {
     this.#session = params;
     this.#lastAttempt = undefined;
     const t = (de, en) => params.language === "de" ? de : en;
-    const { dialog, activity, save, cancel } = this.#elements;
-    this.#elements.heading.textContent = t("Aktivität erfassen", "Log activity");
+    const weighing = params.kind === "weight";
+    const { dialog, activity, weight, unit, save, cancel } = this.#elements;
+    this.#elements.heading.textContent = weighing
+      ? t("Gewicht erfassen", "Log weight") : t("Aktivität erfassen", "Log activity");
     this.#elements.pet.textContent = "";
     const form = this.#elements["activity-form"];
     form.reset();
@@ -151,6 +171,11 @@ class EinVaultActivityDialog extends HTMLElement {
     cancel.textContent = t("Abbrechen", "Cancel");
     save.textContent = t("Speichern", "Save");
     this.#elements["activity-label"].textContent = t("Aktivität", "Activity");
+    this.#elements["weight-label"].textContent = t("Gewicht", "Weight");
+    this.#elements["unit-label"].textContent = t("Einheit", "Unit");
+    this.#elements["activity-field"].hidden = activity.disabled = weighing;
+    this.#elements["weight-field"].hidden = weight.disabled = !weighing;
+    this.#elements["unit-field"].hidden = unit.disabled = !weighing;
     this.#elements["duration-label"].textContent = t("Dauer (Minuten)", "Duration (minutes)");
     this.#elements["subtypes-label"].textContent = t("Untertypen", "Subtypes");
     this.#elements["timestamp-label"].textContent = t("Zeitpunkt (optional)", "Time (optional)");
@@ -158,12 +183,22 @@ class EinVaultActivityDialog extends HTMLElement {
     this.#elements["dose-label"].textContent = t(
       "Ich habe dieses Medikament bereits gegeben.", "I have already given this medication.",
     );
-    this.#showMessage(t("Aktivitäten werden geladen…", "Loading activities…"));
     // The Home Assistant dialog manager attaches the element after showDialog().
     queueMicrotask(() => {
       if (this.#session === params && this.isConnected && !dialog.open) dialog.showModal();
     });
 
+    if (weighing) {
+      const pet = this.hass.devices[params.deviceId];
+      this.#elements.pet.textContent = pet?.name_by_user || pet?.name || "";
+      unit.value = this.hass.config?.unit_system?.mass === "lb" ? "lbs" : "kg";
+      this.#updateFields();
+      form.hidden = false;
+      this.#showMessage("");
+      return;
+    }
+
+    this.#showMessage(t("Aktivitäten werden geladen…", "Loading activities…"));
     try {
       const options = await this.hass.callWS({
         type: "einvault/activity_options", device_id: params.deviceId,
@@ -199,7 +234,8 @@ class EinVaultActivityDialog extends HTMLElement {
 
   #updateFields() {
     const { activity, duration, choices, subtypes, save } = this.#elements;
-    const selected = this.#choices.find(({ value }) => value === activity.value);
+    const weighing = this.#session?.kind === "weight";
+    const selected = weighing ? undefined : this.#choices.find(({ value }) => value === activity.value);
     this.#elements["duration-field"].hidden = !selected?.hasDuration;
     duration.disabled = !selected?.hasDuration;
     duration.value = "";
@@ -217,23 +253,39 @@ class EinVaultActivityDialog extends HTMLElement {
     confirmed.checked = false;
     confirmed.required = Boolean(selected?.medicationId);
     confirmed.disabled = !selected?.medicationId;
-    save.disabled = !selected;
+    save.disabled = !weighing && !selected;
   }
 
   async #submit() {
-    const { activity, duration, choices, timestamp, notes, save, cancel, dialog } = this.#elements;
+    const { activity, duration, choices, weight, unit, timestamp, notes, save, cancel, dialog } = this.#elements;
     const form = this.#elements["activity-form"];
     const session = this.#session;
-    const selected = this.#choices.find(({ value }) => value === activity.value);
-    if (!session || this.#pending || !selected || !form.reportValidity()) return;
+    if (!session || this.#pending || !form.reportValidity()) return;
 
-    const subtypes = [...choices.querySelectorAll("input:checked")].map(({ value }) => value);
     const data = { device_id: session.deviceId };
-    if (selected.medicationId) data.medication_id = selected.medicationId;
-    else data.type = selected.type;
-    if (selected.id) data.custom_activity_id = selected.id;
-    if (selected.hasDuration && duration.value) data.duration_minutes = Number(duration.value);
-    if (subtypes.length) data.subtypes = subtypes;
+    let action;
+    if (session.kind === "weight") {
+      const value = Number(weight.value.replace(",", "."));
+      if (!Number.isFinite(value) || value <= 0) {
+        this.#showMessage(session.language === "de"
+          ? "Gib ein Gewicht größer als null ein." : "Enter a weight greater than zero.", true);
+        weight.focus();
+        return;
+      }
+      action = "log_weight";
+      data.weight = value;
+      data.unit = unit.value;
+    } else {
+      const selected = this.#choices.find(({ value }) => value === activity.value);
+      if (!selected) return;
+      action = selected.medicationId ? "log_medication" : "log_activity";
+      const subtypes = [...choices.querySelectorAll("input:checked")].map(({ value }) => value);
+      if (selected.medicationId) data.medication_id = selected.medicationId;
+      else data.type = selected.type;
+      if (selected.id) data.custom_activity_id = selected.id;
+      if (selected.hasDuration && duration.value) data.duration_minutes = Number(duration.value);
+      if (subtypes.length) data.subtypes = subtypes;
+    }
     if (timestamp.value) data.timestamp = timestamp.value;
     if (notes.value.trim()) data.notes = notes.value;
 
@@ -248,7 +300,6 @@ class EinVaultActivityDialog extends HTMLElement {
     form.inert = true;
     this.#showMessage("");
     try {
-      const action = selected.medicationId ? "log_medication" : "log_activity";
       await this.hass.callService("einvault", action, data);
       dialog.close();
     } catch (error) {
@@ -261,3 +312,236 @@ class EinVaultActivityDialog extends HTMLElement {
 }
 
 customElements.define("einvault-activity-dialog", EinVaultActivityDialog);
+
+class EinVaultCorrectionDialog extends HTMLElement {
+  #elements;
+  #session;
+  #data;
+  #offsets = [0];
+  #saving = false;
+
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      ${dialogStyle}
+      <dialog aria-labelledby="heading">
+        <h2 id="heading"></h2>
+        <p id="pet"></p>
+        <p id="message" role="status" hidden></p>
+        <form id="form" hidden>
+          <label><span id="record-label"></span><select id="record" required></select></label>
+          <div class="pagination">
+            <button type="button" id="previous"></button>
+            <button type="button" id="next"></button>
+          </div>
+          <p id="record-detail" hidden></p>
+          <label id="timestamp-field" hidden><span id="timestamp-label"></span>
+            <input id="timestamp" type="datetime-local" step="1"></label>
+          <label id="duration-field" hidden><span id="duration-label"></span>
+            <input id="duration" type="number" min="1" max="480" step="1"></label>
+          <label id="notes-field" hidden><span id="notes-label"></span>
+            <textarea id="notes" rows="3" maxlength="5000"></textarea></label>
+        </form>
+        <div class="actions">
+          <button type="button" id="cancel"></button>
+          <button type="button" id="delete" hidden></button>
+          <button type="submit" form="form" id="save" hidden></button>
+        </div>
+      </dialog>`;
+    this.#elements = {
+      dialog: root.querySelector("dialog"),
+      ...Object.fromEntries([...root.querySelectorAll("[id]")].map((element) => [element.id, element])),
+    };
+    const elements = this.#elements;
+    elements.dialog.addEventListener("cancel", (event) => {
+      if (this.#saving) event.preventDefault();
+    });
+    elements.dialog.addEventListener("close", () => {
+      if (elements.dialog.open) return;
+      this.#session = undefined;
+      this.dispatchEvent(new CustomEvent("dialog-closed", {
+        detail: { dialog: this.localName }, bubbles: true, composed: true,
+      }));
+    });
+    elements.cancel.addEventListener("click", () => this.closeDialog());
+    elements.record.addEventListener("change", () => this.#selectRecord());
+    elements.previous.addEventListener("click", () => {
+      this.#offsets.pop();
+      this.#load();
+    });
+    elements.next.addEventListener("click", () => {
+      this.#offsets.push(this.#data.next_offset);
+      this.#load();
+    });
+    elements.delete.addEventListener("click", () => this.#submit(true));
+    elements.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.#submit(false);
+    });
+  }
+
+  #t(de, en) {
+    return this.#session.language.startsWith("de") ? de : en;
+  }
+
+  async showDialog(params) {
+    if (this.#saving) return;
+    this.#session = params;
+    this.#offsets = [0];
+    const elements = this.#elements;
+    const activity = params.kind === "activity";
+    const labels = {
+      heading: activity ? this.#t("Aktivitäten korrigieren", "Correct activities")
+        : this.#t("Gewichtsmessung löschen", "Delete a weigh-in"),
+      "record-label": activity ? this.#t("Aktivität", "Activity") : this.#t("Messung", "Weigh-in"),
+      "timestamp-label": this.#t("Zeitpunkt (Home-Assistant-Zeitzone)", "Time (Home Assistant time zone)"),
+      "duration-label": this.#t("Dauer (Minuten)", "Duration (minutes)"),
+      "notes-label": this.#t("Notiz", "Note"),
+      previous: this.#t("Neuere Einträge", "Newer entries"),
+      next: this.#t("Ältere Einträge", "Older entries"),
+      cancel: this.#t("Schließen", "Close"),
+      delete: this.#t("Löschen", "Delete"),
+      save: this.#t("Speichern", "Save"),
+      pet: "",
+    };
+    for (const [id, label] of Object.entries(labels)) elements[id].textContent = label;
+    queueMicrotask(() => {
+      if (this.#session === params && this.isConnected && !elements.dialog.open) elements.dialog.showModal();
+    });
+    await this.#load();
+  }
+
+  closeDialog() {
+    if (this.#saving) return false;
+    this.#session = undefined;
+    this.#elements.dialog.close();
+    return true;
+  }
+
+  #message(text, error = false) {
+    const element = this.#elements.message;
+    element.textContent = text;
+    element.hidden = !text;
+    element.setAttribute("role", error ? "alert" : "status");
+  }
+
+  #label(record) {
+    const date = record.time.slice(0, 10);
+    const time = record.time.slice(11, 19);
+    const index = this.#session.language.startsWith("de") ? 0 : 1;
+    const name = this.#session.kind === "weight"
+      ? `${record.weight} ${record.unit}`
+      : record.name || activityTypes[record.type]?.[index] || record.type;
+    return `${date} ${time} · ${name}`;
+  }
+
+  async #load(errorMessage = "") {
+    const { form, record, previous, next, pet, save, delete: remove } = this.#elements;
+    const session = this.#session;
+    this.#data = undefined;
+    form.hidden = save.hidden = remove.hidden = true;
+    this.#message(errorMessage || this.#t("Einträge werden geladen…", "Loading entries…"), Boolean(errorMessage));
+    try {
+      const data = await this.hass.callWS({
+        type: "einvault/correction_records", device_id: session.deviceId,
+        kind: session.kind, offset: this.#offsets.at(-1),
+      });
+      if (this.#session !== session) return;
+      this.#data = data;
+      pet.textContent = data.name;
+      if (!data.operations.length) {
+        this.#message(this.#t(
+          "Diese EinVault-Instanz bietet dafür keinen API-Endpunkt an.",
+          "This EinVault instance does not provide an API endpoint for this.",
+        ));
+        return;
+      }
+      record.replaceChildren(
+        new Option(this.#t("Eintrag auswählen", "Select an entry"), ""),
+        ...data.records.map(item => new Option(this.#label(item), item.id)),
+      );
+      previous.disabled = this.#offsets.length === 1;
+      next.disabled = data.next_offset === null;
+      form.hidden = false;
+      this.#selectRecord();
+      this.#message(errorMessage || (data.records.length ? "" : this.#t(
+        "Auf dieser Seite sind keine Einträge vorhanden.", "There are no entries on this page.",
+      )), Boolean(errorMessage));
+    } catch (error) {
+      if (this.#session === session) {
+        this.#message([errorMessage, error.message || String(error)].filter(Boolean).join(" "), true);
+      }
+    }
+  }
+
+  #selectRecord() {
+    const elements = this.#elements;
+    const item = this.#data.records.find(row => row.id === elements.record.value);
+    const editable = Boolean(item && this.#data.operations.includes("update_activity"));
+    elements.save.hidden = !editable;
+    elements.delete.hidden = !item || !this.#data.operations.some(action => action.startsWith("delete_"));
+    elements["timestamp-field"].hidden = elements["notes-field"].hidden = !editable;
+    elements["duration-field"].hidden = !editable || !item.has_duration;
+    elements.timestamp.required = editable;
+    elements.timestamp.disabled = !editable;
+    elements.duration.disabled = !editable || !item.has_duration;
+    elements["record-detail"].hidden = !item;
+    elements["record-detail"].textContent = item ? [
+      this.#label(item),
+      item.duration_minutes != null ? `${item.duration_minutes} min` : null,
+      item.subtypes?.map(subtype => subtypeLabels[subtype]?.[this.#session.language.startsWith("de") ? 0 : 1] || subtype).join(", "),
+      item.notes,
+    ].filter(Boolean).join("\n") : "";
+    elements.timestamp.value = item?.time.slice(0, 19) ?? "";
+    elements.duration.value = item?.duration_minutes ?? "";
+    elements.notes.value = item?.notes ?? "";
+    if (item) item.displayTime = elements.timestamp.value;
+  }
+
+  async #submit(deleting) {
+    const elements = this.#elements;
+    const item = this.#data?.records.find(row => row.id === elements.record.value);
+    if (!item || this.#saving) return;
+    const kind = this.#session.kind;
+    const action = deleting ? `delete_${kind}` : "update_activity";
+    if (!this.#data.operations.includes(action)) return;
+    const data = {
+      device_id: this.#session.deviceId, record_id: item.id, offset: this.#offsets.at(-1),
+    };
+    if (deleting) {
+      const prompt = this.#t("Diesen Eintrag in EinVault endgültig löschen?", "Permanently delete this entry in EinVault?");
+      if (!window.confirm(`${prompt}\n\n${this.#data.name}\n${elements["record-detail"].textContent}`)) return;
+    } else {
+      if (!elements.form.reportValidity()) return;
+      if (elements.timestamp.value && elements.timestamp.value !== item.displayTime) {
+        data.timestamp = elements.timestamp.value;
+      }
+      if (elements.notes.value !== (item.notes ?? "")) data.notes = elements.notes.value || null;
+      const duration = elements.duration.value === "" ? null : Number(elements.duration.value);
+      if (item.has_duration && duration !== item.duration_minutes) data.duration_minutes = duration;
+      if (Object.keys(data).length === 3) {
+        this.#message(this.#t("Es gibt keine Änderungen.", "There are no changes."));
+        return;
+      }
+    }
+    this.#saving = true;
+    elements.form.inert = true;
+    elements.cancel.disabled = elements.save.disabled = elements.delete.disabled = true;
+    this.#message("");
+    try {
+      await this.hass.callService("einvault", action, data);
+      elements.dialog.close();
+    } catch (error) {
+      const message = error.message || String(error);
+      if (deleting) await this.#load(message);
+      else this.#message(message, true);
+    } finally {
+      this.#saving = false;
+      elements.form.inert = false;
+      elements.cancel.disabled = elements.save.disabled = elements.delete.disabled = false;
+    }
+  }
+}
+
+customElements.define("einvault-correction-dialog", EinVaultCorrectionDialog);
